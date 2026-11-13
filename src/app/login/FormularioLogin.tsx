@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { esquemaLogin } from "@/lib/validaciones/login";
+import { ingresar } from "./acciones";
 
 type Errores = {
   correo?: string;
@@ -13,8 +14,9 @@ export default function FormularioLogin() {
   const [contrasena, setContrasena] = useState("");
   const [errores, setErrores] = useState<Errores>({});
   const [mensaje, setMensaje] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  function manejarEnvio(evento: React.FormEvent<HTMLFormElement>) {
+  async function manejarEnvio(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setMensaje("");
 
@@ -36,9 +38,14 @@ export default function FormularioLogin() {
 
     setErrores({});
 
-    // TODO: conectar con Supabase Auth (signInWithPassword).
-    // Falta también: bloqueo a los 5 intentos fallidos y redirigir al panel.
-    setMensaje("Los datos son válidos, pero el ingreso todavía no está conectado.");
+    setEnviando(true);
+    const respuesta = await ingresar({ correo, contrasena });
+    setEnviando(false);
+
+    // Si salió bien la acción redirige al panel y no llega hasta acá
+    if (respuesta?.error) {
+      setMensaje(respuesta.error);
+    }
   }
 
   return (
@@ -79,12 +86,13 @@ export default function FormularioLogin() {
 
       <button
         type="submit"
-        className="w-full rounded-md bg-[#12263f] px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+        disabled={enviando}
+        className="w-full rounded-md bg-[#12263f] px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
       >
-        Ingresar
+        {enviando ? "Ingresando..." : "Ingresar"}
       </button>
 
-      {mensaje && <p className="text-sm text-slate-600">{mensaje}</p>}
+      {mensaje && <p className="text-sm text-red-600">{mensaje}</p>}
     </form>
   );
 }
