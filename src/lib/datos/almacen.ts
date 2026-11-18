@@ -180,7 +180,14 @@ export function cambiarEstado(
   reemplazarOrden(id, (orden) => aplicarTransicion(orden, hacia, usuario, opciones));
 }
 
-export function agregarLinea(id: string, linea: Omit<LineaOrden, "id">) {
+// Omit que respeta cada variante de la línea (mano de obra o repuesto)
+export type LineaNueva = LineaOrden extends infer T
+  ? T extends LineaOrden
+    ? Omit<T, "id">
+    : never
+  : never;
+
+export function agregarLinea(id: string, linea: LineaNueva) {
   reemplazarOrden(id, (orden) => {
     if (!admiteLineas(orden.estado)) {
       throw new Error("Solo se cargan líneas mientras la orden está asignada o en proceso");
