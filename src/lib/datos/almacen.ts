@@ -1,0 +1,286 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import type {
+  Cliente,
+  EstadoOrden,
+  LineaOrden,
+  OrdenTrabajo,
+  Usuario,
+  Vehiculo,
+} from "@/lib/dominio/tipos";
+import { admiteLineas, aplicarTransicion } from "@/lib/dominio/estados";
+
+// Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
+// se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
+// su equivalente en las acciones del servidor que van a leer y escribir en Supabase.
+
+export const TALLER_DEMO = "taller-demo";
+
+export const USUARIOS: Usuario[] = [
+  { id: "u-admin", nombre: "Usuario de prueba", rol: "administrador" },
+  { id: "u-recepcion", nombre: "Laura Méndez", rol: "recepcionista" },
+  { id: "u-juan", nombre: "Juan Pérez", rol: "mecanico" },
+  { id: "u-diego", nombre: "Diego Silva", rol: "mecanico" },
+];
+
+export type Datos = {
+  clientes: Cliente[];
+  vehiculos: Vehiculo[];
+  ordenes: OrdenTrabajo[];
+  usuarioActualId: string;
+};
+
+const CLAVE = "autocontrol_demo_v1";
+const VACIO: Datos = { clientes: [], vehiculos: [], ordenes: [], usuarioActualId: "u-admin" };
+
+let cache: Datos | null = null;
+const suscriptores = new Set<() => void>();
+
+function leer(): Datos {
+  if (cache) return cache;
+  try {
+    const texto = window.localStorage.getItem(CLAVE);
+    cache = texto ? { ...VACIO, ...JSON.parse(texto) } : VACIO;
+  } catch {
+    // Navegador sin almacenamiento disponible: se trabaja solo en memoria
+    cache = VACIO;
+  }
+  return cache as Datos;
+}
+
+function guardar(nuevos: Datos) {
+  cache = nuevos;
+  try {
+    window.localStorage.setItem(CLAVE, JSON.stringify(nuevos));
+  } catch {
+    // Si no se puede guardar, los datos duran hasta recargar la página
+  }
+  suscriptores.forEach((avisar) => avisar());
+}
+
+function suscribir(avisar: () => void) {
+  suscriptores.add(avisar);
+  return () => suscriptores.delete(avisar);
+}
+
+export function useDatos(): Datos {
+  return useSyncExternalStore(suscribir, leer, () => VACIO);
+}
+
+export function usuarioActual(datos: Datos) {
+  return USUARIOS.find((u) => u.id === datos.usuarioActualId) ?? USUARIOS[0];
+}
+
+export function nombreUsuario(id: string | null) {
+  return USUARIOS.find((u) => u.id === id)?.nombre ?? "—";
+}
+
+const ahora = () => new Date().toISOString();
+const nuevoId = () => crypto.randomUUID();
+
+// ---------- Usuario con el que se está probando ----------
+export function cambiarUsuarioActual(id: string) {
+  guardar({ ...leer(), usuarioActualId: id });
+}
+
+// ---------- Clientes ----------
+export function guardarCliente(datos: Omit<Cliente, "id" | "tallerId" | "creadoEn">, id?: string) {
+  const actual = leer();
+  const repetido = actual.clientes.find((c) => c.documento === datos.documento && c.id !== id);
+  if (repetido) {
+    throw new Error("Ya hay un cliente con ese documento");
+  }
+  if (id) {
+    guardar({
+      ...actual,
+      clientes: actual.clientes.map((c) => (c.id === id ? { ...c, ...datos } : c)),
+    });
+    return;
+  }
+  const cliente: Cliente = { ...datos, id: nuevoId(), tallerId: TALLER_DEMO, creadoEn: ahora() };
+  guardar({ ...actual, clientes: [...actual.clientes, cliente] });
+}
+
+export function eliminarCliente(id: string) {
+  const actual = leer();
+  if (actual.vehiculos.some((v) => v.clienteId === id)) {
+    throw new Error("No se puede eliminar un cliente que tiene vehículos");
+  }
+  guardar({ ...actual, clientes: actual.clientes.filter((c) => c.id !== id) });
+}
+
+// ---------- Vehículos ----------
+export function guardarVehiculo(
+  datos: Omit<Vehiculo, "id" | "tallerId" | "creadoEn">,
+  id?: string
+) {
+  const actual = leer();
+  const repetido = actual.vehiculos.find((v) => v.matricula === datos.matricula && v.id !== id);
+  if (repetido) {
+    throw new Error("Ya hay un vehículo con esa matrícula");
+  }
+  if (id) {
+    guardar({
+      ...actual,
+      vehiculos: actual.vehiculos.map((v) => (v.id === id ? { ...v, ...datos } : v)),
+    });
+    return;
+  }
+  const vehiculo: Vehiculo = { ...datos, id: nuevoId(), tallerId: TALLER_DEMO, creadoEn: ahora() };
+  guardar({ ...actual, vehiculos: [...actual.vehiculos, vehiculo] });
+}
+
+export function eliminarVehiculo(id: string) {
+  const actual = leer();
+  if (actual.ordenes.some((o) => o.vehiculoId === id)) {
+    throw new Error("No se puede eliminar un vehículo que tiene órdenes de trabajo");
+  }
+  guardar({ ...actual, vehiculos: actual.vehiculos.filter((v) => v.id !== id) });
+}
+
+// ---------- Órdenes de trabajo ----------
+export function crearOrden(vehiculoId: string, pedidoCliente: string) {
+  const actual = leer();
+  const numero = actual.ordenes.reduce((max, o) => Math.max(max, o.numero), 0) + 1;
+  const usuario = usuarioActual(actual);
+  const orden: OrdenTrabajo = {
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    numero,
+    vehiculoId,
+    pedidoCliente,
+    estado: "recibida",
+    mecanicoId: null,
+    verificadaPor: null,
+    lineas: [],
+    historial: [
+      { desde: null, hacia: "recibida", usuarioId: usuario.id, fecha: ahora(), aviso: "pendiente" },
+    ],
+    creadaEn: ahora(),
+  };
+  guardar({ ...actual, ordenes: [...actual.ordenes, orden] });
+  return orden;
+}
+
+function reemplazarOrden(id: string, cambiar: (orden: OrdenTrabajo) => OrdenTrabajo) {
+  const actual = leer();
+  const orden = actual.ordenes.find((o) => o.id === id);
+  if (!orden) throw new Error("La orden no existe");
+  const nueva = cambiar(orden);
+  guardar({ ...actual, ordenes: actual.ordenes.map((o) => (o.id === id ? nueva : o)) });
+}
+
+export function cambiarEstado(
+  id: string,
+  hacia: EstadoOrden,
+  opciones: { mecanicoElegido?: string | null; comentario?: string } = {}
+) {
+  const usuario = usuarioActual(leer());
+  reemplazarOrden(id, (orden) => aplicarTransicion(orden, hacia, usuario, opciones));
+}
+
+export function agregarLinea(id: string, linea: Omit<LineaOrden, "id">) {
+  reemplazarOrden(id, (orden) => {
+    if (!admiteLineas(orden.estado)) {
+      throw new Error("Solo se cargan líneas mientras la orden está asignada o en proceso");
+    }
+    return { ...orden, lineas: [...orden.lineas, { ...linea, id: nuevoId() } as LineaOrden] };
+  });
+}
+
+export function quitarLinea(id: string, lineaId: string) {
+  reemplazarOrden(id, (orden) => {
+    if (!admiteLineas(orden.estado)) {
+      throw new Error("La orden ya no admite cambios en sus líneas");
+    }
+    return { ...orden, lineas: orden.lineas.filter((l) => l.id !== lineaId) };
+  });
+}
+
+// ---------- Datos de ejemplo, para probar sin cargar todo a mano ----------
+export function cargarDatosDeEjemplo() {
+  const c1 = nuevoId(),
+    c2 = nuevoId(),
+    c3 = nuevoId();
+  const v1 = nuevoId(),
+    v2 = nuevoId(),
+    v3 = nuevoId();
+  const fecha = ahora();
+  const clientes: Cliente[] = [
+    {
+      id: c1,
+      tallerId: TALLER_DEMO,
+      nombre: "María Gómez",
+      documento: "41234567",
+      telefono: "099123456",
+      correo: "maria.gomez@ejemplo.com",
+      direccion: "Av. Italia 2345",
+      creadoEn: fecha,
+    },
+    {
+      id: c2,
+      tallerId: TALLER_DEMO,
+      nombre: "Pablo Fernández",
+      documento: "38765432",
+      telefono: "098765432",
+      correo: "pablo.fernandez@ejemplo.com",
+      direccion: "",
+      creadoEn: fecha,
+    },
+    {
+      id: c3,
+      tallerId: TALLER_DEMO,
+      nombre: "Lucía Rodríguez",
+      documento: "45678901",
+      telefono: "091234567",
+      correo: "lucia.rodriguez@ejemplo.com",
+      direccion: "Bv. Artigas 1100",
+      creadoEn: fecha,
+    },
+  ];
+  const vehiculos: Vehiculo[] = [
+    {
+      id: v1,
+      tallerId: TALLER_DEMO,
+      clienteId: c1,
+      matricula: "SBC1234",
+      marca: "Volkswagen",
+      modelo: "Gol",
+      anio: 2015,
+      kilometraje: 120500,
+      creadoEn: fecha,
+    },
+    {
+      id: v2,
+      tallerId: TALLER_DEMO,
+      clienteId: c2,
+      matricula: "SAB4321",
+      marca: "Chevrolet",
+      modelo: "Onix",
+      anio: 2019,
+      kilometraje: 64000,
+      creadoEn: fecha,
+    },
+    {
+      id: v3,
+      tallerId: TALLER_DEMO,
+      clienteId: c3,
+      matricula: "STA9876",
+      marca: "Fiat",
+      modelo: "Cronos",
+      anio: 2021,
+      kilometraje: 38200,
+      creadoEn: fecha,
+    },
+  ];
+  guardar({ ...leer(), clientes, vehiculos, ordenes: [] });
+  crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
+  const o2 = crearOrden(v2, "Service de los 60.000 km");
+  crearOrden(v3, "Luz de check encendida");
+  cambiarEstado(o2.id, "pendiente_asignacion");
+}
+
+export function borrarTodo() {
+  guardar({ ...VACIO, usuarioActualId: leer().usuarioActualId });
+}

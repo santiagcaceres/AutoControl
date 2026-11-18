@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenerCorreoSesion } from "@/lib/sesion";
 import { salir } from "../login/acciones";
+import SelectorUsuario from "@/components/SelectorUsuario";
 
 // Lee la sesión. Va dentro de Suspense porque depende de las cookies de cada pedido.
 async function UsuarioConectado() {
@@ -41,7 +42,8 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <SelectorUsuario />
             <Suspense fallback={<span className="text-sm text-slate-400">...</span>}>
               <UsuarioConectado />
             </Suspense>
@@ -56,6 +58,11 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
           </div>
         </div>
       </header>
+      <div className="border-b border-amber-200 bg-amber-50">
+        <p className="mx-auto w-full max-w-5xl px-4 py-1.5 text-xs text-amber-800">
+          Modo de demostración: los datos se guardan solo en este navegador.
+        </p>
+      </div>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
     </div>
   );
