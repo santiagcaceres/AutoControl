@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { obtenerConfiguracion } from "@/lib/supabase/configuracion";
+import { COOKIE_DEMO, leerSesionDemo } from "@/lib/demo/sesion";
 
 // Protege las rutas internas: sin sesión iniciada se vuelve al login.
 export async function proxy(pedido: NextRequest) {
@@ -9,9 +10,16 @@ export async function proxy(pedido: NextRequest) {
 
   const configuracion = obtenerConfiguracion();
 
-  // Sin base de datos configurada no puede haber sesiones.
+  // Sin base de datos configurada solo vale la sesión del usuario de prueba
   if (!configuracion) {
-    return ruta.startsWith("/panel") ? irAlLogin() : NextResponse.next();
+    const correo = await leerSesionDemo(pedido.cookies.get(COOKIE_DEMO)?.value);
+    if (!correo && ruta.startsWith("/panel")) {
+      return irAlLogin();
+    }
+    if (correo && ruta === "/login") {
+      return NextResponse.redirect(new URL("/panel", pedido.url));
+    }
+    return NextResponse.next();
   }
 
   let respuesta = NextResponse.next({ request: pedido });
@@ -22,9 +30,7 @@ export async function proxy(pedido: NextRequest) {
         return pedido.cookies.getAll();
       },
       setAll(cookiesParaGuardar) {
-        cookiesParaGuardar.forEach(({ name, value }) =>
-          pedido.cookies.set(name, value)
-        );
+        cookiesParaGuardar.forEach(({ name, value }) => pedido.cookies.set(name, value));
         respuesta = NextResponse.next({ request: pedido });
         cookiesParaGuardar.forEach(({ name, value, options }) =>
           respuesta.cookies.set(name, value, options)

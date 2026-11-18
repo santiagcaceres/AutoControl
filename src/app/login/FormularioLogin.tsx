@@ -62,9 +62,7 @@ export default function FormularioLogin() {
           onChange={(e) => setCorreo(e.target.value)}
           className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
         />
-        {errores.correo && (
-          <p className="mt-1 text-sm text-red-600">{errores.correo}</p>
-        )}
+        {errores.correo && <p className="mt-1 text-sm text-red-600">{errores.correo}</p>}
       </div>
 
       <div>
@@ -79,9 +77,7 @@ export default function FormularioLogin() {
           onChange={(e) => setContrasena(e.target.value)}
           className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
         />
-        {errores.contrasena && (
-          <p className="mt-1 text-sm text-red-600">{errores.contrasena}</p>
-        )}
+        {errores.contrasena && <p className="mt-1 text-sm text-red-600">{errores.contrasena}</p>}
       </div>
 
       <button
