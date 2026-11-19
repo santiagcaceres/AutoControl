@@ -5,7 +5,8 @@ Sistema web para la gestión de talleres mecánicos. Proyecto integrador de la c
 ## Tecnologías
 
 - Next.js (App Router) con TypeScript
-- Tailwind CSS
+- Tailwind CSS, con la paleta de Autocontrol definida en src/app/globals.css
+- Íconos de lucide-react y fuente Geist
 - Zod para las validaciones
 - Supabase para la base de datos y la autenticación
 - Vitest para las pruebas
@@ -44,4 +45,4 @@ pueden cargar datos de ejemplo y, con el selector "Probar como", recorrer el sis
 - [ ] Crear la base en Supabase y pasar los datos del navegador a la base
 - [ ] Bloqueo a los 5 intentos fallidos
 - [ ] Aviso al cliente por correo con Resend
-- [ ] shadcn/ui
+- [x] Diseño de Autocontrol: portada, menú lateral, componentes comunes y avisos

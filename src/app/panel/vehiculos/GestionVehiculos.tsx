@@ -2,10 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Car, History, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Vehiculo } from "@/lib/dominio/tipos";
 import { eliminarVehiculo, guardarVehiculo, useDatos } from "@/lib/datos/almacen";
 import { erroresPorCampo, esquemaVehiculo } from "@/lib/validaciones/taller";
-import { Aviso, Boton, Campo, InsigniaEstado, Tarjeta, claseEntrada } from "@/components/ui";
+import {
+  Aviso,
+  Boton,
+  Buscador,
+  Campo,
+  EncabezadoPagina,
+  InsigniaEstado,
+  Tarjeta,
+  claseEntrada,
+  useNotificacion,
+} from "@/components/ui";
 
 const VACIO = { clienteId: "", matricula: "", marca: "", modelo: "", anio: "", kilometraje: "" };
 
@@ -14,9 +25,11 @@ export default function GestionVehiculos() {
   const [busqueda, setBusqueda] = useState("");
   const [formulario, setFormulario] = useState(VACIO);
   const [editando, setEditando] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [mensaje, setMensaje] = useState<{ tipo: "error" | "info"; texto: string } | null>(null);
+  const [error, setError] = useState("");
   const [historial, setHistorial] = useState<string | null>(null);
+  const { notificar, notificacion } = useNotificacion();
 
   const nombreCliente = (id: string) => clientes.find((c) => c.id === id)?.nombre ?? "—";
   const texto = busqueda.trim().toLowerCase();
@@ -32,6 +45,14 @@ export default function GestionVehiculos() {
     setFormulario({ ...formulario, [campo]: valor });
   }
 
+  function nuevo() {
+    setEditando(null);
+    setFormulario(VACIO);
+    setErrores({});
+    setError("");
+    setAbierto(true);
+  }
+
   function empezarEdicion(v: Vehiculo) {
     setEditando(v.id);
     setFormulario({
@@ -43,12 +64,14 @@ export default function GestionVehiculos() {
       kilometraje: String(v.kilometraje),
     });
     setErrores({});
+    setAbierto(true);
   }
 
   function cancelar() {
     setEditando(null);
     setFormulario(VACIO);
     setErrores({});
+    setAbierto(false);
   }
 
   function enviar(evento: React.FormEvent) {
@@ -60,40 +83,74 @@ export default function GestionVehiculos() {
     }
     try {
       guardarVehiculo(resultado.data, editando ?? undefined);
-      setMensaje({ tipo: "info", texto: editando ? "Vehículo actualizado" : "Vehículo agregado" });
+      notificar(editando ? "Vehículo actualizado" : "Vehículo creado correctamente");
       cancelar();
     } catch (e) {
-      setMensaje({ tipo: "error", texto: (e as Error).message });
+      setError((e as Error).message);
     }
   }
 
   function borrar(id: string) {
     try {
       eliminarVehiculo(id);
-      setMensaje({ tipo: "info", texto: "Vehículo eliminado" });
+      notificar("Vehículo eliminado");
+      setError("");
     } catch (e) {
-      setMensaje({ tipo: "error", texto: (e as Error).message });
+      setError((e as Error).message);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Vehículos</h1>
-      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+    <div>
+      <EncabezadoPagina
+        antetitulo="Vehículos"
+        titulo="Vehículos del taller"
+        descripcion="Cada vehículo con su dueño y el historial de los trabajos que se le hicieron."
+        accion={
+          !abierto &&
+          clientes.length > 0 && (
+            <Boton onClick={nuevo}>
+              <Plus />
+              Nuevo vehículo
+            </Boton>
+          )
+        }
+      />
+      {error && (
+        <div className="mb-5">
+          <Aviso tipo="error">{error}</Aviso>
+        </div>
+      )}
 
-      <Tarjeta titulo={editando ? "Editar vehículo" : "Nuevo vehículo"}>
-        {clientes.length === 0 ? (
-          <p className="text-sm text-slate-500">
+      {clientes.length === 0 && (
+        <Tarjeta className="mb-5">
+          <p className="text-sm text-muted-foreground">
             Primero hay que registrar al cliente en{" "}
-            <Link href="/panel/clientes" className="underline">
+            <Link href="/panel/clientes" className="font-medium text-primary hover:underline">
               Clientes
             </Link>
             .
           </p>
-        ) : (
+        </Tarjeta>
+      )}
+
+      {abierto && (
+        <Tarjeta
+          titulo={editando ? "Editar vehículo" : "Nuevo vehículo"}
+          className="mb-5"
+          acciones={
+            <button
+              onClick={cancelar}
+              aria-label="Cerrar"
+              className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-4" />
+            </button>
+          }
+        >
           <form onSubmit={enviar} noValidate className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-3">
-              <Campo etiqueta="Cliente" error={errores.clienteId}>
+              <Campo etiqueta="Cliente *" error={errores.clienteId}>
                 <select
                   className={claseEntrada}
                   value={formulario.clienteId}
@@ -108,28 +165,28 @@ export default function GestionVehiculos() {
                 </select>
               </Campo>
             </div>
-            <Campo etiqueta="Matrícula" error={errores.matricula}>
+            <Campo etiqueta="Matrícula *" error={errores.matricula}>
               <input
                 className={claseEntrada}
                 value={formulario.matricula}
                 onChange={(e) => cambiar("matricula", e.target.value)}
               />
             </Campo>
-            <Campo etiqueta="Marca" error={errores.marca}>
+            <Campo etiqueta="Marca *" error={errores.marca}>
               <input
                 className={claseEntrada}
                 value={formulario.marca}
                 onChange={(e) => cambiar("marca", e.target.value)}
               />
             </Campo>
-            <Campo etiqueta="Modelo" error={errores.modelo}>
+            <Campo etiqueta="Modelo *" error={errores.modelo}>
               <input
                 className={claseEntrada}
                 value={formulario.modelo}
                 onChange={(e) => cambiar("modelo", e.target.value)}
               />
             </Campo>
-            <Campo etiqueta="Año" error={errores.anio}>
+            <Campo etiqueta="Año *" error={errores.anio}>
               <input
                 inputMode="numeric"
                 className={claseEntrada}
@@ -137,7 +194,7 @@ export default function GestionVehiculos() {
                 onChange={(e) => cambiar("anio", e.target.value)}
               />
             </Campo>
-            <Campo etiqueta="Kilometraje" error={errores.kilometraje}>
+            <Campo etiqueta="Kilometraje *" error={errores.kilometraje}>
               <input
                 inputMode="numeric"
                 className={claseEntrada}
@@ -145,80 +202,98 @@ export default function GestionVehiculos() {
                 onChange={(e) => cambiar("kilometraje", e.target.value)}
               />
             </Campo>
-            <div className="flex items-end gap-2">
-              <Boton type="submit">{editando ? "Guardar cambios" : "Agregar vehículo"}</Boton>
-              {editando && (
-                <Boton type="button" variante="secundario" onClick={cancelar}>
-                  Cancelar
-                </Boton>
-              )}
+            <div className="flex items-end justify-end gap-3">
+              <Boton type="button" variante="secundario" onClick={cancelar}>
+                Cancelar
+              </Boton>
+              <Boton type="submit">{editando ? "Guardar cambios" : "Guardar vehículo"}</Boton>
             </div>
           </form>
-        )}
-      </Tarjeta>
+        </Tarjeta>
+      )}
 
-      <Tarjeta
-        titulo={`Vehículos registrados (${vehiculos.length})`}
-        acciones={
-          <input
-            aria-label="Buscar vehículo"
-            placeholder="Buscar por matrícula, marca o cliente"
-            className={`${claseEntrada} sm:w-80`}
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+      <Tarjeta>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <Buscador
+            etiqueta="Buscar vehículo"
+            placeholder="Buscar por matrícula, marca o cliente..."
+            valor={busqueda}
+            alCambiar={setBusqueda}
           />
-        }
-      >
+          <span className="text-sm text-muted-foreground">
+            {vehiculos.length} vehículos registrados
+          </span>
+        </div>
         {filtrados.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay vehículos.</p>
+          <div className="flex flex-col items-center py-10 text-center text-sm text-muted-foreground">
+            <Car className="mb-3 size-8 text-primary/40" />
+            Todavía no hay vehículos.
+          </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-border">
             {filtrados.map((v) => {
               const delVehiculo = ordenes
                 .filter((o) => o.vehiculoId === v.id)
                 .sort((a, b) => b.numero - a.numero);
               return (
-                <li key={v.id} className="py-3">
+                <li key={v.id} className="py-4">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span className="font-mono font-semibold">{v.matricula}</span>
-                    <span>
-                      {v.marca} {v.modelo} {v.anio}
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <Car className="size-5" />
                     </span>
-                    <span className="text-sm text-slate-500">
-                      {v.kilometraje.toLocaleString("es-UY")} km
-                    </span>
-                    <span className="text-sm text-slate-500">· {nombreCliente(v.clienteId)}</span>
-                    <span className="ml-auto inline-flex gap-2">
+                    <div>
+                      <p className="font-semibold">
+                        {v.marca} {v.modelo}{" "}
+                        <span className="font-normal text-muted-foreground">· {v.anio}</span>
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-mono text-foreground">{v.matricula}</span> ·{" "}
+                        {v.kilometraje.toLocaleString("es-UY")} km · {nombreCliente(v.clienteId)}
+                      </p>
+                    </div>
+                    <span className="ml-auto inline-flex gap-1">
                       <Boton
+                        tamano="chico"
                         variante="secundario"
                         onClick={() => setHistorial(historial === v.id ? null : v.id)}
                       >
+                        <History />
                         Historial ({delVehiculo.length})
                       </Boton>
-                      <Boton variante="secundario" onClick={() => empezarEdicion(v)}>
+                      <Boton tamano="chico" variante="fantasma" onClick={() => empezarEdicion(v)}>
+                        <Pencil />
                         Editar
                       </Boton>
-                      <Boton variante="peligro" onClick={() => borrar(v.id)}>
-                        Eliminar
+                      <Boton
+                        tamano="chico"
+                        variante="fantasma"
+                        aria-label="Eliminar"
+                        onClick={() => borrar(v.id)}
+                      >
+                        <Trash2 />
                       </Boton>
                     </span>
                   </div>
                   {historial === v.id && (
-                    <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
+                    <div className="mt-4 rounded-xl bg-muted p-4 text-sm">
                       {delVehiculo.length === 0 ? (
-                        <p className="text-slate-500">Este vehículo todavía no tiene órdenes.</p>
+                        <p className="text-muted-foreground">
+                          Este vehículo todavía no tiene órdenes.
+                        </p>
                       ) : (
-                        <ul className="space-y-1">
+                        <ul className="space-y-2">
                           {delVehiculo.map((o) => (
                             <li key={o.id} className="flex flex-wrap items-center gap-3">
                               <Link
                                 href={`/panel/ordenes/${o.id}`}
-                                className="font-medium underline"
+                                className="font-semibold text-primary hover:underline"
                               >
                                 Orden {o.numero}
                               </Link>
-                              <span>{new Date(o.creadaEn).toLocaleDateString("es-UY")}</span>
-                              <span className="text-slate-600">{o.pedidoCliente}</span>
+                              <span className="text-muted-foreground">
+                                {new Date(o.creadaEn).toLocaleDateString("es-UY")}
+                              </span>
+                              <span className="min-w-0 flex-1">{o.pedidoCliente}</span>
                               <InsigniaEstado estado={o.estado} />
                             </li>
                           ))}
@@ -232,6 +307,7 @@ export default function GestionVehiculos() {
           </ul>
         )}
       </Tarjeta>
+      {notificacion}
     </div>
   );
 }

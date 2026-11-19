@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { esquemaLogin } from "@/lib/validaciones/login";
 import { ingresar } from "./acciones";
+import { ArrowRight } from "lucide-react";
+import { Boton, claseEntrada } from "@/components/ui";
 
 type Errores = {
   correo?: string;
@@ -49,46 +51,52 @@ export default function FormularioLogin() {
   }
 
   return (
-    <form onSubmit={manejarEnvio} noValidate className="mt-6 space-y-4">
-      <div>
-        <label htmlFor="correo" className="block text-sm font-medium">
-          Correo electrónico
-        </label>
+    <form onSubmit={manejarEnvio} noValidate className="mt-7 flex flex-col gap-4">
+      <label htmlFor="correo" className="flex flex-col gap-2 text-sm font-medium text-foreground">
+        Correo electrónico
         <input
           id="correo"
           type="email"
           autoComplete="email"
+          placeholder="tu@taller.com"
           value={correo}
           onChange={(e) => setCorreo(e.target.value)}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
+          className={claseEntrada + " font-normal"}
         />
-        {errores.correo && <p className="mt-1 text-sm text-red-600">{errores.correo}</p>}
-      </div>
+        {errores.correo && (
+          <span className="text-sm font-normal text-destructive">{errores.correo}</span>
+        )}
+      </label>
 
-      <div>
-        <label htmlFor="contrasena" className="block text-sm font-medium">
-          Contraseña
-        </label>
+      <label
+        htmlFor="contrasena"
+        className="flex flex-col gap-2 text-sm font-medium text-foreground"
+      >
+        Contraseña
         <input
           id="contrasena"
           type="password"
           autoComplete="current-password"
+          placeholder="Tu contraseña"
           value={contrasena}
           onChange={(e) => setContrasena(e.target.value)}
-          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
+          className={claseEntrada + " font-normal"}
         />
-        {errores.contrasena && <p className="mt-1 text-sm text-red-600">{errores.contrasena}</p>}
-      </div>
+        {errores.contrasena && (
+          <span className="text-sm font-normal text-destructive">{errores.contrasena}</span>
+        )}
+      </label>
 
-      <button
-        type="submit"
-        disabled={enviando}
-        className="w-full rounded-md bg-[#12263f] px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
-      >
+      {mensaje && (
+        <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          {mensaje}
+        </p>
+      )}
+
+      <Boton type="submit" tamano="grande" disabled={enviando} className="mt-2 w-full">
         {enviando ? "Ingresando..." : "Ingresar"}
-      </button>
-
-      {mensaje && <p className="text-sm text-red-600">{mensaje}</p>}
+        {!enviando && <ArrowRight />}
+      </Boton>
     </form>
   );
 }

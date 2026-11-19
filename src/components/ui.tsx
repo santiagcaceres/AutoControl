@@ -1,27 +1,41 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CircleAlert, CircleCheck, Search } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import { NOMBRE_ESTADO } from "@/lib/dominio/estados";
 
-// Componentes chicos de la interfaz que se repiten en varias pantallas
+// Componentes de la interfaz que se repiten en todas las pantallas
+
+type VarianteBoton = "principal" | "secundario" | "peligro" | "fantasma";
+
+const estilosBoton: Record<VarianteBoton, string> = {
+  principal: "border-transparent bg-primary text-primary-foreground hover:bg-primary/85",
+  secundario: "border-border bg-background text-foreground hover:bg-muted",
+  peligro: "border-destructive/25 bg-background text-destructive hover:bg-destructive/10",
+  fantasma: "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+};
 
 export function Boton({
   variante = "principal",
+  tamano = "normal",
   className = "",
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variante?: "principal" | "secundario" | "peligro";
+  variante?: VarianteBoton;
+  tamano?: "chico" | "normal" | "grande";
 }) {
-  const estilos = {
-    principal: "bg-[#12263f] text-white hover:opacity-90",
-    secundario: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-    peligro: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
-  };
+  const alto = { chico: "h-8 px-2.5", normal: "h-9 px-3", grande: "h-11 px-4" }[tamano];
   return (
     <button
       {...props}
-      className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${estilos[variante]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/40 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 ${alto} ${estilosBoton[variante]} ${className}`}
     />
   );
 }
+
+export const claseEntrada =
+  "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/10";
 
 export function Campo({
   etiqueta,
@@ -33,31 +47,62 @@ export function Campo({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span className="block text-sm font-medium text-slate-700">{etiqueta}</span>
-      <span className="mt-1 block">{children}</span>
-      {error && <span className="mt-1 block text-sm text-red-600">{error}</span>}
+    <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+      {etiqueta}
+      {children}
+      {error && <span className="text-sm font-normal text-destructive">{error}</span>}
     </label>
   );
 }
 
-export const claseEntrada =
-  "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-500";
+// Encabezado de cada pantalla: una línea chica en mayúsculas, el título y una descripción
+export function EncabezadoPagina({
+  antetitulo,
+  titulo,
+  descripcion,
+  accion,
+}: {
+  antetitulo?: string;
+  titulo: React.ReactNode;
+  descripcion?: string;
+  accion?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        {antetitulo && (
+          <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+            {antetitulo}
+          </p>
+        )}
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">
+          {titulo}
+        </h1>
+        {descripcion && (
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{descripcion}</p>
+        )}
+      </div>
+      {accion}
+    </div>
+  );
+}
 
 export function Tarjeta({
   titulo,
   children,
   acciones,
+  className = "",
 }: {
   titulo?: string;
   children: React.ReactNode;
   acciones?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <section className={`rounded-2xl border border-border bg-card p-6 shadow-sm ${className}`}>
       {(titulo || acciones) && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          {titulo && <h2 className="text-base font-semibold">{titulo}</h2>}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          {titulo && <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>}
           {acciones}
         </div>
       )}
@@ -66,22 +111,49 @@ export function Tarjeta({
   );
 }
 
+export function Buscador({
+  valor,
+  alCambiar,
+  placeholder,
+  etiqueta,
+}: {
+  valor: string;
+  alCambiar: (v: string) => void;
+  placeholder: string;
+  etiqueta: string;
+}) {
+  return (
+    <div className="relative min-w-0 flex-1 sm:max-w-sm">
+      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        aria-label={etiqueta}
+        value={valor}
+        onChange={(e) => alCambiar(e.target.value)}
+        placeholder={placeholder}
+        className="h-10 w-full rounded-xl border border-input bg-background pr-4 pl-10 text-sm text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/10"
+      />
+    </div>
+  );
+}
+
+// Cada estado de la orden con su color: espera en amarillo, trabajo en azul, control en celeste y cierre en verde
 const coloresEstado: Record<EstadoOrden, string> = {
-  agendada: "bg-slate-100 text-slate-700",
-  recibida: "bg-sky-100 text-sky-800",
-  pendiente_asignacion: "bg-amber-100 text-amber-800",
-  asignada: "bg-indigo-100 text-indigo-800",
-  en_proceso: "bg-blue-100 text-blue-800",
-  en_revision: "bg-orange-100 text-orange-800",
-  verificada: "bg-emerald-100 text-emerald-800",
-  entregada: "bg-slate-200 text-slate-600",
+  agendada: "bg-muted text-muted-foreground",
+  recibida: "bg-secondary text-secondary-foreground",
+  pendiente_asignacion: "bg-warning/15 text-warning",
+  asignada: "bg-primary/10 text-primary",
+  en_proceso: "bg-primary/10 text-primary",
+  en_revision: "bg-accent/60 text-accent-foreground",
+  verificada: "bg-success/10 text-success",
+  entregada: "bg-muted text-muted-foreground",
 };
 
 export function InsigniaEstado({ estado }: { estado: EstadoOrden }) {
   return (
     <span
-      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${coloresEstado[estado]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${coloresEstado[estado]}`}
     >
+      <span className="size-1.5 rounded-full bg-current" />
       {NOMBRE_ESTADO[estado]}
     </span>
   );
@@ -89,8 +161,62 @@ export function InsigniaEstado({ estado }: { estado: EstadoOrden }) {
 
 export function Aviso({ tipo, children }: { tipo: "error" | "info"; children: React.ReactNode }) {
   const estilo =
-    tipo === "error"
-      ? "border-red-200 bg-red-50 text-red-700"
-      : "border-sky-200 bg-sky-50 text-sky-800";
-  return <p className={`rounded-md border px-3 py-2 text-sm ${estilo}`}>{children}</p>;
+    tipo === "error" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary";
+  const Icono = tipo === "error" ? CircleAlert : CircleCheck;
+  return (
+    <p
+      role={tipo === "error" ? "alert" : "status"}
+      className={`flex items-center gap-2 rounded-xl p-3 text-sm ${estilo}`}
+    >
+      <Icono className="size-4 shrink-0" />
+      {children}
+    </p>
+  );
 }
+
+// Aviso flotante que se va solo, para confirmar que algo se guardó
+export function useNotificacion() {
+  const [texto, setTexto] = useState("");
+  useEffect(() => {
+    if (!texto) return;
+    const temporizador = window.setTimeout(() => setTexto(""), 2400);
+    return () => window.clearTimeout(temporizador);
+  }, [texto]);
+  const elemento = texto ? (
+    <div
+      role="status"
+      className="fixed right-5 bottom-5 z-50 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg"
+    >
+      {texto}
+    </div>
+  ) : null;
+  return { notificar: setTexto, notificacion: elemento };
+}
+
+// Contenedor de tablas con el mismo borde y encabezado en todas las pantallas
+export function Tabla({
+  encabezados,
+  children,
+}: {
+  encabezados: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b border-border text-xs tracking-wider text-muted-foreground uppercase">
+            {encabezados.map((e, i) => (
+              <th key={i} className="px-3 py-3 font-semibold first:pl-0 last:pr-0">
+                {e}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export const claseCelda = "px-3 py-3 first:pl-0 last:pr-0";

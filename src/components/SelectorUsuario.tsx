@@ -13,17 +13,17 @@ const NOMBRE_ROL = {
 export default function SelectorUsuario() {
   const datos = useDatos();
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-600">
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">
       <span className="hidden sm:inline">Probar como</span>
       <select
         aria-label="Probar como"
         value={datos.usuarioActualId}
         onChange={(e) => cambiarUsuarioActual(e.target.value)}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+        className="h-9 rounded-xl border border-input bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary"
       >
         {USUARIOS.map((u) => (
           <option key={u.id} value={u.id}>
-            {u.nombre} ({NOMBRE_ROL[u.rol]})
+            {u.nombre} · {NOMBRE_ROL[u.rol]}
           </option>
         ))}
       </select>

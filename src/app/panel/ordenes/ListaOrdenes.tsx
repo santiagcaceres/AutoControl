@@ -3,25 +3,48 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ClipboardList, Plus, X } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import { NOMBRE_ESTADO, ORDEN_ESTADOS } from "@/lib/dominio/estados";
 import { calcularTotales, formatearPesos } from "@/lib/dominio/totales";
 import { crearOrden, nombreUsuario, useDatos } from "@/lib/datos/almacen";
 import { erroresPorCampo, esquemaOrden } from "@/lib/validaciones/taller";
-import { Boton, Campo, InsigniaEstado, Tarjeta, claseEntrada } from "@/components/ui";
+import {
+  Boton,
+  Buscador,
+  Campo,
+  EncabezadoPagina,
+  InsigniaEstado,
+  Tabla,
+  Tarjeta,
+  claseCelda,
+  claseEntrada,
+} from "@/components/ui";
 
 export default function ListaOrdenes() {
   const router = useRouter();
   const { ordenes, vehiculos, clientes } = useDatos();
   const [filtro, setFiltro] = useState<EstadoOrden | "">("");
+  const [busqueda, setBusqueda] = useState("");
+  const [abierto, setAbierto] = useState(false);
   const [vehiculoId, setVehiculoId] = useState("");
   const [pedido, setPedido] = useState("");
   const [errores, setErrores] = useState<Record<string, string>>({});
 
   const vehiculo = (id: string) => vehiculos.find((v) => v.id === id);
   const cliente = (id: string) => clientes.find((c) => c.id === vehiculo(id)?.clienteId);
+  const texto = busqueda.trim().toLowerCase();
   const visibles = ordenes
     .filter((o) => !filtro || o.estado === filtro)
+    .filter(
+      (o) =>
+        !texto ||
+        [
+          String(o.numero),
+          vehiculo(o.vehiculoId)?.matricula ?? "",
+          cliente(o.vehiculoId)?.nombre ?? "",
+        ].some((x) => x.toLowerCase().includes(texto))
+    )
     .sort((a, b) => b.numero - a.numero);
 
   // Apertura de la orden al recibir el vehículo (RF6)
@@ -37,25 +60,53 @@ export default function ListaOrdenes() {
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Órdenes de trabajo</h1>
+    <div>
+      <EncabezadoPagina
+        antetitulo="Órdenes de trabajo"
+        titulo="Órdenes del taller"
+        descripcion="Cada vehículo que entra al taller, con su estado, su mecánico y su total."
+        accion={
+          !abierto && (
+            <Boton onClick={() => setAbierto(true)} disabled={vehiculos.length === 0}>
+              <Plus />
+              Nueva orden
+            </Boton>
+          )
+        }
+      />
 
-      <Tarjeta titulo="Recibir un vehículo">
-        {vehiculos.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Primero hay que registrar el vehículo en{" "}
-            <Link href="/panel/vehiculos" className="underline">
+      {vehiculos.length === 0 && (
+        <Tarjeta className="mb-5">
+          <p className="text-sm text-muted-foreground">
+            Para abrir una orden primero hay que registrar el vehículo en{" "}
+            <Link href="/panel/vehiculos" className="font-medium text-primary hover:underline">
               Vehículos
             </Link>
             .
           </p>
-        ) : (
+        </Tarjeta>
+      )}
+
+      {abierto && (
+        <Tarjeta
+          titulo="Recibir un vehículo"
+          className="mb-5"
+          acciones={
+            <button
+              onClick={() => setAbierto(false)}
+              aria-label="Cerrar"
+              className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-4" />
+            </button>
+          }
+        >
           <form
             onSubmit={abrir}
             noValidate
             className="grid gap-4 sm:grid-cols-[1fr_2fr_auto] sm:items-end"
           >
-            <Campo etiqueta="Vehículo" error={errores.vehiculoId}>
+            <Campo etiqueta="Vehículo *" error={errores.vehiculoId}>
               <select
                 className={claseEntrada}
                 value={vehiculoId}
@@ -69,24 +120,31 @@ export default function ListaOrdenes() {
                 ))}
               </select>
             </Campo>
-            <Campo etiqueta="Qué pide el cliente" error={errores.pedidoCliente}>
+            <Campo etiqueta="Qué pide el cliente *" error={errores.pedidoCliente}>
               <input
                 className={claseEntrada}
                 value={pedido}
                 onChange={(e) => setPedido(e.target.value)}
               />
             </Campo>
-            <Boton type="submit">Abrir orden</Boton>
+            <Boton type="submit" tamano="grande">
+              Abrir orden
+            </Boton>
           </form>
-        )}
-      </Tarjeta>
+        </Tarjeta>
+      )}
 
-      <Tarjeta
-        titulo={`Órdenes (${visibles.length})`}
-        acciones={
+      <Tarjeta>
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Buscador
+            etiqueta="Buscar orden"
+            placeholder="Buscar por orden, matrícula o cliente..."
+            valor={busqueda}
+            alCambiar={setBusqueda}
+          />
           <select
             aria-label="Filtrar por estado"
-            className={`${claseEntrada} sm:w-60`}
+            className={`${claseEntrada} h-10 sm:w-56`}
             value={filtro}
             onChange={(e) => setFiltro(e.target.value as EstadoOrden | "")}
           >
@@ -97,47 +155,39 @@ export default function ListaOrdenes() {
               </option>
             ))}
           </select>
-        }
-      >
+        </div>
         {visibles.length === 0 ? (
-          <p className="text-sm text-slate-500">No hay órdenes.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">N.º</th>
-                  <th className="py-2 pr-4 font-medium">Vehículo</th>
-                  <th className="py-2 pr-4 font-medium">Cliente</th>
-                  <th className="py-2 pr-4 font-medium">Pedido</th>
-                  <th className="py-2 pr-4 font-medium">Mecánico</th>
-                  <th className="py-2 pr-4 font-medium">Estado</th>
-                  <th className="py-2 text-right font-medium">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibles.map((o) => (
-                  <tr key={o.id} className="border-b border-slate-100 last:border-0">
-                    <td className="py-2 pr-4">
-                      <Link href={`/panel/ordenes/${o.id}`} className="font-medium underline">
-                        {o.numero}
-                      </Link>
-                    </td>
-                    <td className="py-2 pr-4 font-mono">{vehiculo(o.vehiculoId)?.matricula}</td>
-                    <td className="py-2 pr-4">{cliente(o.vehiculoId)?.nombre}</td>
-                    <td className="py-2 pr-4">{o.pedidoCliente}</td>
-                    <td className="py-2 pr-4">{nombreUsuario(o.mecanicoId)}</td>
-                    <td className="py-2 pr-4">
-                      <InsigniaEstado estado={o.estado} />
-                    </td>
-                    <td className="py-2 text-right">
-                      {formatearPesos(calcularTotales(o.lineas).total)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-col items-center py-10 text-center text-sm text-muted-foreground">
+            <ClipboardList className="mb-3 size-8 text-primary/40" />
+            No hay órdenes.
           </div>
+        ) : (
+          <Tabla
+            encabezados={["Orden", "Vehículo", "Cliente", "Pedido", "Mecánico", "Estado", "Total"]}
+          >
+            {visibles.map((o) => (
+              <tr key={o.id} className="hover:bg-muted/40">
+                <td className={claseCelda}>
+                  <Link
+                    href={`/panel/ordenes/${o.id}`}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    #{o.numero}
+                  </Link>
+                </td>
+                <td className={`${claseCelda} font-mono`}>{vehiculo(o.vehiculoId)?.matricula}</td>
+                <td className={claseCelda}>{cliente(o.vehiculoId)?.nombre}</td>
+                <td className={`${claseCelda} text-muted-foreground`}>{o.pedidoCliente}</td>
+                <td className={claseCelda}>{nombreUsuario(o.mecanicoId)}</td>
+                <td className={claseCelda}>
+                  <InsigniaEstado estado={o.estado} />
+                </td>
+                <td className={`${claseCelda} text-right font-semibold`}>
+                  {formatearPesos(calcularTotales(o.lineas).total)}
+                </td>
+              </tr>
+            ))}
+          </Tabla>
         )}
       </Tarjeta>
     </div>

@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ArrowLeft, Car, CircleCheck, Plus, Trash2, UserRound, Wrench } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import {
   NOMBRE_ESTADO,
+  ORDEN_ESTADOS,
   accionesDisponibles,
   admiteLineas,
   puedeTransicionar,
@@ -25,7 +27,18 @@ import {
   esquemaLineaManoDeObra,
   esquemaLineaRepuesto,
 } from "@/lib/validaciones/taller";
-import { Aviso, Boton, Campo, InsigniaEstado, Tarjeta, claseEntrada } from "@/components/ui";
+import {
+  Aviso,
+  Boton,
+  Campo,
+  EncabezadoPagina,
+  InsigniaEstado,
+  Tabla,
+  Tarjeta,
+  claseCelda,
+  claseEntrada,
+  useNotificacion,
+} from "@/components/ui";
 
 const LINEA_VACIA = {
   descripcion: "",
@@ -34,6 +47,9 @@ const LINEA_VACIA = {
   cantidad: "1",
   precioUnitario: "",
 };
+
+// Estados que se muestran en la línea de avance (la agenda llega con los turnos)
+const PASOS: EstadoOrden[] = ORDEN_ESTADOS.filter((e) => e !== "agendada");
 
 export default function FichaOrden() {
   const { id } = useParams<{ id: string }>();
@@ -45,15 +61,16 @@ export default function FichaOrden() {
   const [tipoLinea, setTipoLinea] = useState<"mano_de_obra" | "repuesto">("mano_de_obra");
   const [linea, setLinea] = useState(LINEA_VACIA);
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [mensaje, setMensaje] = useState<{ tipo: "error" | "info"; texto: string } | null>(null);
+  const [error, setError] = useState("");
+  const { notificar, notificacion } = useNotificacion();
 
   if (!orden) {
     return (
       <div className="space-y-4">
-        <p className="text-slate-600">
+        <p className="text-muted-foreground">
           No se encontró la orden. Puede que se haya cargado en otro navegador.
         </p>
-        <Link href="/panel/ordenes" className="underline">
+        <Link href="/panel/ordenes" className="font-medium text-primary hover:underline">
           Volver a las órdenes
         </Link>
       </div>
@@ -66,6 +83,7 @@ export default function FichaOrden() {
   const mecanicos = USUARIOS.filter((u) => u.rol === "mecanico");
   const editable =
     admiteLineas(orden.estado) && (usuario.rol !== "mecanico" || orden.mecanicoId === usuario.id);
+  const pasoActual = PASOS.indexOf(orden.estado);
 
   function ejecutar(hacia: EstadoOrden) {
     try {
@@ -73,10 +91,11 @@ export default function FichaOrden() {
         mecanicoElegido: mecanicoElegido || null,
         comentario: comentario || undefined,
       });
-      setMensaje({ tipo: "info", texto: `La orden pasó a «${NOMBRE_ESTADO[hacia]}»` });
+      notificar(`La orden pasó a «${NOMBRE_ESTADO[hacia]}»`);
       setComentario("");
+      setError("");
     } catch (e) {
-      setMensaje({ tipo: "error", texto: (e as Error).message });
+      setError((e as Error).message);
     }
   }
 
@@ -106,179 +125,222 @@ export default function FichaOrden() {
       }
       setLinea(LINEA_VACIA);
       setErrores({});
-      setMensaje(null);
+      setError("");
+      notificar("Línea agregada");
     } catch (e) {
-      setMensaje({ tipo: "error", texto: (e as Error).message });
+      setError((e as Error).message);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/panel/ordenes" className="text-sm text-slate-500 underline">
-          Órdenes
-        </Link>
-        <span className="text-slate-300">/</span>
-        <h1 className="text-2xl font-semibold">Orden {orden.numero}</h1>
-        <InsigniaEstado estado={orden.estado} />
-      </div>
-      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+    <div className="mx-auto max-w-5xl">
+      <Link
+        href="/panel/ordenes"
+        className="mb-7 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" />
+        Volver a órdenes
+      </Link>
+      <EncabezadoPagina
+        antetitulo={`Orden de trabajo #${orden.numero}`}
+        titulo={
+          <span className="flex flex-wrap items-center gap-3">
+            {vehiculo?.marca} {vehiculo?.modelo}
+            <span data-estado-orden>
+              <InsigniaEstado estado={orden.estado} />
+            </span>
+          </span>
+        }
+        descripcion={orden.pedidoCliente}
+      />
+      {error && (
+        <div className="mb-5">
+          <Aviso tipo="error">{error}</Aviso>
+        </div>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* Línea de avance de la orden por sus estados */}
+      <ol className="mb-5 flex gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-3">
+        {PASOS.map((paso, i) => (
+          <li
+            key={paso}
+            className={`flex min-w-[110px] flex-1 flex-col gap-1 rounded-xl px-3 py-2 text-xs ${
+              i === pasoActual
+                ? "bg-primary text-primary-foreground"
+                : i < pasoActual
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground"
+            }`}
+          >
+            <span className="font-semibold">{i + 1}</span>
+            {NOMBRE_ESTADO[paso]}
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-5 lg:grid-cols-3">
         <Tarjeta titulo="Datos de la orden">
-          <dl className="space-y-2 text-sm">
-            <div>
-              <dt className="text-slate-500">Vehículo</dt>
-              <dd className="font-medium">
-                <span className="font-mono">{vehiculo?.matricula}</span> · {vehiculo?.marca}{" "}
-                {vehiculo?.modelo}
-              </dd>
+          <dl className="space-y-4 text-sm">
+            <div className="flex gap-3">
+              <Car className="mt-0.5 size-4 text-primary" />
+              <div>
+                <dt className="text-muted-foreground">Vehículo</dt>
+                <dd className="font-medium">
+                  <span className="font-mono">{vehiculo?.matricula}</span> · {vehiculo?.marca}{" "}
+                  {vehiculo?.modelo}
+                </dd>
+              </div>
             </div>
-            <div>
-              <dt className="text-slate-500">Cliente</dt>
-              <dd>
-                {cliente?.nombre} · {cliente?.telefono}
-              </dd>
+            <div className="flex gap-3">
+              <UserRound className="mt-0.5 size-4 text-primary" />
+              <div>
+                <dt className="text-muted-foreground">Cliente</dt>
+                <dd className="font-medium">
+                  {cliente?.nombre} · {cliente?.telefono}
+                </dd>
+              </div>
             </div>
-            <div>
-              <dt className="text-slate-500">Qué pidió el cliente</dt>
-              <dd>{orden.pedidoCliente}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Mecánico</dt>
-              <dd>{nombreUsuario(orden.mecanicoId)}</dd>
+            <div className="flex gap-3">
+              <Wrench className="mt-0.5 size-4 text-primary" />
+              <div>
+                <dt className="text-muted-foreground">Mecánico</dt>
+                <dd className="font-medium">{nombreUsuario(orden.mecanicoId)}</dd>
+              </div>
             </div>
             {orden.verificadaPor && (
-              <div>
-                <dt className="text-slate-500">Verificada por</dt>
-                <dd>{nombreUsuario(orden.verificadaPor)}</dd>
+              <div className="flex gap-3">
+                <CircleCheck className="mt-0.5 size-4 text-success" />
+                <div>
+                  <dt className="text-muted-foreground">Verificada por</dt>
+                  <dd className="font-medium">{nombreUsuario(orden.verificadaPor)}</dd>
+                </div>
               </div>
             )}
           </dl>
         </Tarjeta>
 
-        <div className="lg:col-span-2">
-          <Tarjeta titulo="Próximo paso">
-            {accionesDisponibles(orden).length === 0 ? (
-              <p className="text-sm text-slate-500">La orden está cerrada.</p>
-            ) : (
-              <div className="space-y-4">
-                {orden.estado === "pendiente_asignacion" && usuario.rol !== "mecanico" && (
-                  <Campo etiqueta="Mecánico que va a hacer el trabajo">
-                    <select
-                      className={claseEntrada}
-                      value={mecanicoElegido}
-                      onChange={(e) => setMecanicoElegido(e.target.value)}
+        <Tarjeta titulo="Próximo paso" className="lg:col-span-2">
+          {accionesDisponibles(orden).length === 0 ? (
+            <p className="text-sm text-muted-foreground">La orden está cerrada.</p>
+          ) : (
+            <div className="space-y-4">
+              {orden.estado === "pendiente_asignacion" && usuario.rol !== "mecanico" && (
+                <Campo etiqueta="Mecánico que va a hacer el trabajo">
+                  <select
+                    className={claseEntrada}
+                    value={mecanicoElegido}
+                    onChange={(e) => setMecanicoElegido(e.target.value)}
+                  >
+                    <option value="">Elegí el mecánico</option>
+                    {mecanicos.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </Campo>
+              )}
+              {orden.estado === "en_revision" && (
+                <Campo etiqueta="Comentario de la revisión (opcional)">
+                  <input
+                    className={claseEntrada}
+                    value={comentario}
+                    onChange={(e) => setComentario(e.target.value)}
+                  />
+                </Campo>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {accionesDisponibles(orden).map((t) => {
+                  const control = puedeTransicionar(
+                    orden,
+                    t.hacia,
+                    usuario,
+                    mecanicoElegido || null
+                  );
+                  const esRechazo = t.hacia === "en_proceso" && orden.estado === "en_revision";
+                  return (
+                    <Boton
+                      key={t.hacia}
+                      variante={esRechazo ? "peligro" : "principal"}
+                      onClick={() => ejecutar(t.hacia)}
+                      title={control.permitido ? "" : control.motivo}
                     >
-                      <option value="">Elegí el mecánico</option>
-                      {mecanicos.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </Campo>
-                )}
-                {orden.estado === "en_revision" && (
-                  <Campo etiqueta="Comentario de la revisión (opcional)">
-                    <input
-                      className={claseEntrada}
-                      value={comentario}
-                      onChange={(e) => setComentario(e.target.value)}
-                    />
-                  </Campo>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {accionesDisponibles(orden).map((t) => {
-                    const control = puedeTransicionar(
-                      orden,
-                      t.hacia,
-                      usuario,
-                      mecanicoElegido || null
-                    );
-                    return (
-                      <Boton
-                        key={t.hacia}
-                        variante={
-                          t.hacia === "en_proceso" && orden.estado === "en_revision"
-                            ? "peligro"
-                            : "principal"
-                        }
-                        onClick={() => ejecutar(t.hacia)}
-                        title={control.permitido ? "" : control.motivo}
-                      >
-                        {orden.estado === "pendiente_asignacion" && usuario.rol === "mecanico"
-                          ? "Tomar la orden"
-                          : t.accion}
-                      </Boton>
-                    );
-                  })}
-                </div>
-                <p className="text-xs text-slate-500">
-                  Estás probando como {usuario.nombre}. Si el sistema no deja hacer el cambio,
-                  explica el motivo.
-                </p>
+                      {orden.estado === "pendiente_asignacion" && usuario.rol === "mecanico"
+                        ? "Tomar la orden"
+                        : t.accion}
+                    </Boton>
+                  );
+                })}
               </div>
-            )}
-          </Tarjeta>
-        </div>
+              <p className="text-xs text-muted-foreground">
+                Estás probando como {usuario.nombre}. Si el sistema no deja hacer el cambio, explica
+                el motivo.
+              </p>
+            </div>
+          )}
+        </Tarjeta>
       </div>
 
-      <Tarjeta titulo="Trabajo realizado">
+      <Tarjeta titulo="Trabajo realizado" className="mt-5">
         {orden.lineas.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay líneas cargadas.</p>
+          <p className="text-sm text-muted-foreground">Todavía no hay líneas cargadas.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">Tipo</th>
-                  <th className="py-2 pr-4 font-medium">Descripción</th>
-                  <th className="py-2 pr-4 font-medium">Detalle</th>
-                  <th className="py-2 pr-4 text-right font-medium">Importe</th>
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {orden.lineas.map((l) => (
-                  <tr key={l.id} className="border-b border-slate-100">
-                    <td className="py-2 pr-4">
-                      {l.tipo === "mano_de_obra" ? "Mano de obra" : "Repuesto"}
-                    </td>
-                    <td className="py-2 pr-4">{l.descripcion}</td>
-                    <td className="py-2 pr-4 text-slate-600">
-                      {l.tipo === "mano_de_obra"
-                        ? `${l.horas} h × ${formatearPesos(l.tarifaHora)} · ${nombreUsuario(l.mecanicoId)}`
-                        : `${l.cantidad} × ${formatearPesos(l.precioUnitario)}`}
-                    </td>
-                    <td className="py-2 pr-4 text-right">{formatearPesos(importeLinea(l))}</td>
-                    <td className="py-2 text-right">
-                      {editable && (
-                        <Boton variante="peligro" onClick={() => quitarLinea(orden.id, l.id)}>
-                          Quitar
-                        </Boton>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Tabla encabezados={["Tipo", "Descripción", "Detalle", "Importe", ""]}>
+            {orden.lineas.map((l) => (
+              <tr key={l.id}>
+                <td className={claseCelda}>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      l.tipo === "mano_de_obra"
+                        ? "bg-primary/10 text-primary"
+                        : "bg-secondary text-secondary-foreground"
+                    }`}
+                  >
+                    {l.tipo === "mano_de_obra" ? "Mano de obra" : "Repuesto"}
+                  </span>
+                </td>
+                <td className={`${claseCelda} font-medium`}>{l.descripcion}</td>
+                <td className={`${claseCelda} text-muted-foreground`}>
+                  {l.tipo === "mano_de_obra"
+                    ? `${l.horas} h × ${formatearPesos(l.tarifaHora)} · ${nombreUsuario(l.mecanicoId)}`
+                    : `${l.cantidad} × ${formatearPesos(l.precioUnitario)}`}
+                </td>
+                <td className={`${claseCelda} text-right font-semibold`}>
+                  {formatearPesos(importeLinea(l))}
+                </td>
+                <td className={`${claseCelda} text-right`}>
+                  {editable && (
+                    <Boton
+                      tamano="chico"
+                      variante="fantasma"
+                      aria-label="Quitar"
+                      onClick={() => quitarLinea(orden.id, l.id)}
+                    >
+                      <Trash2 />
+                      Quitar
+                    </Boton>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Tabla>
         )}
-        <dl className="mt-4 ml-auto grid max-w-xs grid-cols-2 gap-1 text-sm">
-          <dt className="text-slate-500">Mano de obra</dt>
+        <dl className="mt-5 ml-auto grid max-w-xs grid-cols-2 gap-1.5 rounded-xl bg-muted p-4 text-sm">
+          <dt className="text-muted-foreground">Mano de obra</dt>
           <dd className="text-right">{formatearPesos(totales.manoDeObra)}</dd>
-          <dt className="text-slate-500">Repuestos</dt>
+          <dt className="text-muted-foreground">Repuestos</dt>
           <dd className="text-right">{formatearPesos(totales.repuestos)}</dd>
-          <dt className="font-semibold">Total</dt>
-          <dd className="text-right font-semibold">{formatearPesos(totales.total)}</dd>
+          <dt className="border-t border-border pt-1.5 font-semibold">Total</dt>
+          <dd className="border-t border-border pt-1.5 text-right text-base font-semibold text-primary">
+            {formatearPesos(totales.total)}
+          </dd>
         </dl>
 
         {editable && (
           <form
             onSubmit={cargarLinea}
             noValidate
-            className="mt-6 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-4 sm:items-end"
+            className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-4 sm:items-end"
           >
             <Campo etiqueta="Tipo de línea">
               <select
@@ -339,31 +401,40 @@ export default function FichaOrden() {
                 </Campo>
               </>
             )}
-            <div className="sm:col-span-4">
-              <Boton type="submit">Agregar línea</Boton>
+            <div className="flex justify-end sm:col-span-4">
+              <Boton type="submit">
+                <Plus />
+                Agregar línea
+              </Boton>
             </div>
           </form>
         )}
       </Tarjeta>
 
-      <Tarjeta titulo="Historial de la orden">
-        <ol className="space-y-2 text-sm">
+      <Tarjeta titulo="Historial de la orden" className="mt-5">
+        <ol className="relative space-y-4 border-l border-border pl-5 text-sm">
           {orden.historial.map((c, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-slate-500">{new Date(c.fecha).toLocaleString("es-UY")}</span>
-              <InsigniaEstado estado={c.hacia} />
-              <span>por {nombreUsuario(c.usuarioId)}</span>
-              {c.comentario && <span className="text-slate-600">· «{c.comentario}»</span>}
-              <span className="text-xs text-slate-400">
+            <li key={i} className="relative">
+              <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full bg-primary ring-4 ring-card" />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <InsigniaEstado estado={c.hacia} />
+                <span className="font-medium">por {nombreUsuario(c.usuarioId)}</span>
+                <span className="text-muted-foreground">
+                  {new Date(c.fecha).toLocaleString("es-UY")}
+                </span>
+              </div>
+              {c.comentario && <p className="mt-1 text-muted-foreground">«{c.comentario}»</p>}
+              <p className="mt-1 text-xs text-muted-foreground">
                 Aviso al cliente:{" "}
                 {c.aviso === "enviado"
                   ? "enviado"
                   : "pendiente (el correo se conecta más adelante)"}
-              </span>
+              </p>
             </li>
           ))}
         </ol>
       </Tarjeta>
+      {notificacion}
     </div>
   );
 }
