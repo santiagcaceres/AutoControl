@@ -187,8 +187,8 @@ export default function EstructuraPanel({
   const actual = usuarioActual(datos);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="fixed inset-y-0 left-0 z-40 hidden md:block">
+    <div className="min-h-screen bg-background text-foreground print:min-h-0 print:bg-white">
+      <div className="fixed inset-y-0 left-0 z-40 hidden md:block print:hidden">
         <MenuLateral />
       </div>
       {menuAbierto && (
@@ -196,8 +196,8 @@ export default function EstructuraPanel({
           <MenuLateral cerrar={() => setMenuAbierto(false)} />
         </div>
       )}
-      <div className="min-w-0 flex-1 md:pl-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-5 backdrop-blur md:px-8">
+      <div className="min-w-0 flex-1 md:pl-72 print:pl-0">
+        <header className="sticky top-0 z-30 flex print:hidden h-16 items-center gap-3 border-b border-border bg-background/90 px-5 backdrop-blur md:px-8">
           <button
             onClick={() => setMenuAbierto(true)}
             aria-label="Abrir menú"
@@ -219,7 +219,7 @@ export default function EstructuraPanel({
             </span>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl p-5 md:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-5 md:p-8 print:max-w-none print:p-0">{children}</main>
       </div>
     </div>
   );

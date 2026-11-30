@@ -3,7 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Car, CircleCheck, Plus, Trash2, UserRound, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  Car,
+  CircleCheck,
+  FileText,
+  Plus,
+  Trash2,
+  UserRound,
+  Wrench,
+} from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import {
   NOMBRE_ESTADO,
@@ -154,6 +163,15 @@ export default function FichaOrden() {
           </span>
         }
         descripcion={orden.pedidoCliente}
+        accion={
+          <Link
+            href={`/panel/ordenes/${orden.id}/comprobante`}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-muted [&_svg]:size-4"
+          >
+            <FileText />
+            {orden.estado === "entregada" ? "Comprobante" : "Ver detalle para imprimir"}
+          </Link>
+        }
       />
       {error && (
         <div className="mb-5">
