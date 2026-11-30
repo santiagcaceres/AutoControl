@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleAlert, CircleCheck, Search } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import { NOMBRE_ESTADO } from "@/lib/dominio/estados";
@@ -220,3 +220,19 @@ export function Tabla({
 }
 
 export const claseCelda = "px-3 py-3 first:pl-0 last:pr-0";
+
+// Indica si el componente ya está en el navegador. Sirve para no usar la fecha de hoy
+// mientras Next.js genera la página de antemano.
+const sinSuscripcion = () => () => {};
+export function useEnNavegador() {
+  return useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false
+  );
+}
+
+export const fechaDeHoy = () => new Date().toISOString().slice(0, 10);
+export const inicioDeMes = () => fechaDeHoy().slice(0, 8) + "01";
+export const formatearFecha = (aaaammdd: string) =>
+  new Date(aaaammdd + "T12:00:00").toLocaleDateString("es-UY");

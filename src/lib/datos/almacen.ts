@@ -5,6 +5,7 @@ import type {
   Cliente,
   Cobro,
   EstadoOrden,
+  Gasto,
   Insumo,
   MedioPago,
   LineaOrden,
@@ -15,6 +16,7 @@ import type {
 import { admiteLineas, aplicarTransicion } from "@/lib/dominio/estados";
 import { controlarAnulacion, controlarCobro } from "@/lib/dominio/cobros";
 import { puede } from "@/lib/dominio/permisos";
+import { calcularTotales } from "@/lib/dominio/totales";
 
 // Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
 // se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
@@ -35,6 +37,7 @@ export type Datos = {
   ordenes: OrdenTrabajo[];
   insumos: Insumo[];
   cobros: Cobro[];
+  gastos: Gasto[];
   usuarioActualId: string;
 };
 
@@ -45,6 +48,7 @@ const VACIO: Datos = {
   ordenes: [],
   insumos: [],
   cobros: [],
+  gastos: [],
   usuarioActualId: "u-admin",
 };
 
@@ -296,6 +300,33 @@ export function anularCobro(cobroId: string, motivo: string) {
   guardar({ ...actual, cobros: [...actual.cobros, anulacion] });
 }
 
+// ---------- Gastos del taller (RF15) ----------
+export function guardarGasto(
+  datos: Omit<Gasto, "id" | "tallerId" | "usuarioId" | "creadoEn">,
+  id?: string
+) {
+  const actual = leer();
+  const usuario = usuarioActual(actual);
+  if (!puede(usuario.rol, "gastos.editar")) {
+    throw new Error("Solo administración registra y modifica gastos");
+  }
+  if (id) {
+    guardar({
+      ...actual,
+      gastos: actual.gastos.map((g) => (g.id === id ? { ...g, ...datos } : g)),
+    });
+    return;
+  }
+  const gasto: Gasto = {
+    ...datos,
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    usuarioId: usuario.id,
+    creadoEn: ahora(),
+  };
+  guardar({ ...actual, gastos: [...actual.gastos, gasto] });
+}
+
 // ---------- Datos de ejemplo, para probar sin cargar todo a mano ----------
 export function cargarDatosDeEjemplo() {
   const c1 = nuevoId(),
@@ -387,7 +418,99 @@ export function cargarDatosDeEjemplo() {
     precio: precio as number,
     creadoEn: fecha,
   }));
-  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [], cobros: [] });
+  // Una orden ya cerrada y cobrada, para que el historial, los cobros y el balance tengan datos
+  const hace = (dias: number) => new Date(Date.now() - dias * 86400000).toISOString();
+  const usuarioPorId = (id: string) => USUARIOS.find((u) => u.id === id) ?? USUARIOS[0];
+  let cerrada: OrdenTrabajo = {
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    numero: 1,
+    vehiculoId: v2,
+    pedidoCliente: "Cambio de aceite y filtros",
+    estado: "recibida",
+    mecanicoId: null,
+    verificadaPor: null,
+    lineas: [],
+    historial: [
+      {
+        desde: null,
+        hacia: "recibida",
+        usuarioId: "u-recepcion",
+        fecha: hace(6),
+        aviso: "pendiente",
+      },
+    ],
+    creadaEn: hace(6),
+  };
+  const paso = (hacia: EstadoOrden, usuarioId: string, dias: number) => {
+    cerrada = aplicarTransicion(cerrada, hacia, usuarioPorId(usuarioId), { fecha: hace(dias) });
+  };
+  paso("pendiente_asignacion", "u-recepcion", 6);
+  paso("asignada", "u-juan", 6);
+  paso("en_proceso", "u-juan", 6);
+  const [aceite, filtro] = [insumos[2], insumos[3]];
+  cerrada = {
+    ...cerrada,
+    lineas: [
+      {
+        id: nuevoId(),
+        tipo: "mano_de_obra",
+        descripcion: "Cambio de aceite y filtros",
+        horas: 1,
+        tarifaHora: 1200,
+        mecanicoId: "u-juan",
+      },
+      {
+        id: nuevoId(),
+        tipo: "repuesto",
+        descripcion: aceite.nombre,
+        cantidad: 1,
+        precioUnitario: aceite.precio,
+        insumoId: aceite.id,
+      },
+      {
+        id: nuevoId(),
+        tipo: "repuesto",
+        descripcion: filtro.nombre,
+        cantidad: 1,
+        precioUnitario: filtro.precio,
+        insumoId: filtro.id,
+      },
+    ],
+  };
+  paso("en_revision", "u-juan", 5);
+  paso("verificada", "u-recepcion", 5);
+  paso("entregada", "u-recepcion", 5);
+  const cobros: Cobro[] = [
+    {
+      id: nuevoId(),
+      tallerId: TALLER_DEMO,
+      ordenId: cerrada.id,
+      fecha: hace(5).slice(0, 10),
+      importe: calcularTotales(cerrada.lineas).total,
+      medio: "debito",
+      usuarioId: "u-recepcion",
+      creadoEn: hace(5),
+      anulaA: null,
+    },
+  ];
+  const gastos: Gasto[] = (
+    [
+      [8, "Alquiler del local", "alquiler", 18000],
+      [4, "Compra de aceite y filtros al proveedor", "repuestos", 9400],
+      [2, "Factura de luz", "servicios", 3150],
+    ] as [number, string, Gasto["categoria"], number][]
+  ).map(([dias, concepto, categoria, importe]) => ({
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    fecha: hace(dias).slice(0, 10),
+    concepto,
+    categoria,
+    importe,
+    usuarioId: "u-admin",
+    creadoEn: hace(dias),
+  }));
+  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [cerrada], cobros, gastos });
   crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
   const o2 = crearOrden(v2, "Service de los 60.000 km");
   crearOrden(v3, "Luz de check encendida");

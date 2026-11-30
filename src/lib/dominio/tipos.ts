@@ -110,3 +110,18 @@ export type Cobro = {
   anulaA: string | null;
   motivo?: string;
 };
+
+export type CategoriaGasto =
+  "repuestos" | "alquiler" | "servicios" | "sueldos" | "herramientas" | "otros";
+
+// Gasto del taller (RF15), incluidas las compras de repuestos
+export type Gasto = {
+  id: string;
+  tallerId: string;
+  fecha: string; // AAAA-MM-DD
+  concepto: string;
+  categoria: CategoriaGasto;
+  importe: number;
+  usuarioId: string;
+  creadoEn: string;
+};

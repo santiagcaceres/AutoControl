@@ -71,6 +71,14 @@ export const esquemaInsumo = z.object({
   precio: z.coerce.number().min(0, "El precio no puede ser negativo"),
 });
 
+// Gasto del taller (RF15)
+export const esquemaGasto = z.object({
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elegí la fecha"),
+  concepto: textoObligatorio("Anotá en qué se gastó"),
+  categoria: z.enum(["repuestos", "alquiler", "servicios", "sueldos", "herramientas", "otros"]),
+  importe: z.coerce.number().positive("El importe tiene que ser mayor que cero"),
+});
+
 // Devuelve el primer error de cada campo, para mostrarlo debajo del campo
 export function erroresPorCampo(error: z.ZodError) {
   const errores: Record<string, string> = {};

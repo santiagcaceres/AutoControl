@@ -5,12 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Car,
+  ChartColumn,
   ClipboardList,
   Inbox,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
+  Receipt,
   ShieldCheck,
   UsersRound,
   X,
@@ -40,6 +42,8 @@ const secciones: {
   { href: "/panel/clientes", texto: "Clientes", icono: UsersRound },
   { href: "/panel/vehiculos", texto: "Vehículos", icono: Car },
   { href: "/panel/insumos", texto: "Insumos", icono: Package },
+  { href: "/panel/gastos", texto: "Gastos", icono: Receipt, permiso: "gastos.ver" },
+  { href: "/panel/balance", texto: "Balance", icono: ChartColumn, permiso: "gastos.ver" },
 ];
 
 // Lista de secciones. Es la única parte del menú que lee la dirección actual, por eso va dentro de Suspense.
