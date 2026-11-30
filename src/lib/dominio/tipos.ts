@@ -125,3 +125,29 @@ export type Gasto = {
   usuarioId: string;
   creadoEn: string;
 };
+
+// Horario de atención del taller (RF18). Los días van de 0 (domingo) a 6 (sábado).
+export type HorarioDia = { abre: string; cierra: string } | null; // HH:MM; null = no se atiende
+export type Horario = {
+  dias: HorarioDia[];
+  pausa: { inicio: string; fin: string } | null;
+  puestos: number;
+  noLaborables: string[]; // fechas AAAA-MM-DD
+};
+
+export type EstadoTurno = "agendado" | "atendido" | "cancelado" | "sin_asistencia";
+
+// Turno de la agenda (RF19, RN19)
+export type Turno = {
+  id: string;
+  tallerId: string;
+  fecha: string; // AAAA-MM-DD
+  hora: string; // HH:MM
+  duracionMin: number;
+  clienteId: string;
+  vehiculoId: string;
+  motivo: string;
+  estado: EstadoTurno;
+  ordenId: string | null;
+  creadoEn: string;
+};

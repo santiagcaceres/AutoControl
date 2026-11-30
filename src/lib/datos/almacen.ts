@@ -5,11 +5,14 @@ import type {
   Cliente,
   Cobro,
   EstadoOrden,
+  EstadoTurno,
   Gasto,
+  Horario,
   Insumo,
   MedioPago,
   LineaOrden,
   OrdenTrabajo,
+  Turno,
   Usuario,
   Vehiculo,
 } from "@/lib/dominio/tipos";
@@ -17,6 +20,7 @@ import { admiteLineas, aplicarTransicion } from "@/lib/dominio/estados";
 import { controlarAnulacion, controlarCobro } from "@/lib/dominio/cobros";
 import { puede } from "@/lib/dominio/permisos";
 import { calcularTotales } from "@/lib/dominio/totales";
+import { HORARIO_INICIAL, controlarTurno } from "@/lib/dominio/agenda";
 
 // Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
 // se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
@@ -38,6 +42,8 @@ export type Datos = {
   insumos: Insumo[];
   cobros: Cobro[];
   gastos: Gasto[];
+  horario: Horario;
+  turnos: Turno[];
   usuarioActualId: string;
 };
 
@@ -49,6 +55,8 @@ const VACIO: Datos = {
   insumos: [],
   cobros: [],
   gastos: [],
+  horario: HORARIO_INICIAL,
+  turnos: [],
   usuarioActualId: "u-admin",
 };
 
@@ -183,7 +191,7 @@ export function eliminarInsumo(id: string) {
 }
 
 // ---------- Órdenes de trabajo ----------
-export function crearOrden(vehiculoId: string, pedidoCliente: string) {
+export function crearOrden(vehiculoId: string, pedidoCliente: string, agendadaEn?: string) {
   const actual = leer();
   const numero = actual.ordenes.reduce((max, o) => Math.max(max, o.numero), 0) + 1;
   const usuario = usuarioActual(actual);
@@ -197,8 +205,26 @@ export function crearOrden(vehiculoId: string, pedidoCliente: string) {
     mecanicoId: null,
     verificadaPor: null,
     lineas: [],
+    // Con turno previo la orden pasa por Agendada; sin turno se abre directamente en Recibida (RN2)
     historial: [
-      { desde: null, hacia: "recibida", usuarioId: usuario.id, fecha: ahora(), aviso: "pendiente" },
+      ...(agendadaEn
+        ? [
+            {
+              desde: null,
+              hacia: "agendada" as const,
+              usuarioId: usuario.id,
+              fecha: agendadaEn,
+              aviso: "pendiente" as const,
+            },
+          ]
+        : []),
+      {
+        desde: agendadaEn ? ("agendada" as const) : null,
+        hacia: "recibida",
+        usuarioId: usuario.id,
+        fecha: ahora(),
+        aviso: "pendiente",
+      },
     ],
     creadaEn: ahora(),
   };
@@ -325,6 +351,78 @@ export function guardarGasto(
     creadoEn: ahora(),
   };
   guardar({ ...actual, gastos: [...actual.gastos, gasto] });
+}
+
+// ---------- Horarios y agenda de turnos (RF18, RF19) ----------
+export function guardarHorario(horario: Horario) {
+  const actual = leer();
+  if (!puede(usuarioActual(actual).rol, "horarios.configurar")) {
+    throw new Error("Solo administración configura los horarios");
+  }
+  if (!(horario.puestos >= 1))
+    throw new Error("El taller tiene que tener al menos un puesto de trabajo");
+  for (const dia of horario.dias) {
+    if (dia && dia.abre >= dia.cierra)
+      throw new Error("La hora de cierre tiene que ser posterior a la de apertura");
+  }
+  if (horario.pausa && horario.pausa.inicio >= horario.pausa.fin) {
+    throw new Error("El fin de la pausa tiene que ser posterior a su inicio");
+  }
+  guardar({ ...actual, horario });
+}
+
+export function agendarTurno(
+  datos: Pick<Turno, "fecha" | "hora" | "duracionMin" | "vehiculoId" | "motivo">
+) {
+  const actual = leer();
+  if (!puede(usuarioActual(actual).rol, "turnos.gestionar")) {
+    throw new Error("Tu rol no puede agendar turnos");
+  }
+  const vehiculo = actual.vehiculos.find((v) => v.id === datos.vehiculoId);
+  if (!vehiculo) throw new Error("Elegí el vehículo");
+  const control = controlarTurno(datos, actual.horario, actual.turnos);
+  if (!control.permitido) throw new Error(control.motivo);
+  const turno: Turno = {
+    ...datos,
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    clienteId: vehiculo.clienteId,
+    estado: "agendado",
+    ordenId: null,
+    creadoEn: ahora(),
+  };
+  guardar({ ...actual, turnos: [...actual.turnos, turno] });
+}
+
+export function cambiarEstadoTurno(id: string, estado: Exclude<EstadoTurno, "atendido">) {
+  const actual = leer();
+  if (!puede(usuarioActual(actual).rol, "turnos.gestionar")) {
+    throw new Error("Tu rol no puede modificar turnos");
+  }
+  guardar({
+    ...actual,
+    turnos: actual.turnos.map((t) =>
+      t.id === id && t.estado === "agendado" ? { ...t, estado } : t
+    ),
+  });
+}
+
+// Al llegar el vehículo se abre la orden y el turno queda vinculado a ella, como Atendido (RN21)
+export function registrarIngreso(turnoId: string) {
+  const actual = leer();
+  const turno = actual.turnos.find((t) => t.id === turnoId);
+  if (!turno || turno.estado !== "agendado") throw new Error("El turno no está agendado");
+  const usuario = usuarioActual(actual);
+  if (!puede(usuario.rol, "ordenes.abrir")) throw new Error("Tu rol no puede abrir órdenes");
+  const orden = crearOrden(turno.vehiculoId, turno.motivo, turno.creadoEn);
+  const despues = leer();
+  guardar({
+    ...despues,
+    turnos: despues.turnos.map((t) =>
+      t.id === turnoId ? { ...t, estado: "atendido", ordenId: orden.id } : t
+    ),
+  });
+  return orden;
 }
 
 // ---------- Datos de ejemplo, para probar sin cargar todo a mano ----------
@@ -510,7 +608,29 @@ export function cargarDatosDeEjemplo() {
     usuarioId: "u-admin",
     creadoEn: hace(dias),
   }));
-  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [cerrada], cobros, gastos });
+  // Dos turnos para los próximos días hábiles a las 9:00 y a las 14:00
+  const turnos: Turno[] = [];
+  const horario = leer().horario;
+  for (let dias = 1, cargados = 0; cargados < 2 && dias < 14; dias++) {
+    const fechaTurno = new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+    const hora = cargados === 0 ? "09:00" : "14:00";
+    const datosTurno = { fecha: fechaTurno, hora, duracionMin: 60 };
+    if (controlarTurno(datosTurno, horario, turnos).permitido) {
+      turnos.push({
+        ...datosTurno,
+        id: nuevoId(),
+        tallerId: TALLER_DEMO,
+        clienteId: cargados === 0 ? c3 : c1,
+        vehiculoId: cargados === 0 ? v3 : v1,
+        motivo: cargados === 0 ? "Revisión de la luz de check" : "Alineación y balanceo",
+        estado: "agendado",
+        ordenId: null,
+        creadoEn: fecha,
+      });
+      cargados++;
+    }
+  }
+  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [cerrada], cobros, gastos, turnos });
   crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
   const o2 = crearOrden(v2, "Service de los 60.000 km");
   crearOrden(v3, "Luz de check encendida");

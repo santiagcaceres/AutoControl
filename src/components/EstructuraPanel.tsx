@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarDays,
   Car,
   ChartColumn,
   ClipboardList,
@@ -39,6 +40,7 @@ const secciones: {
   { href: "/panel", texto: "Resumen", icono: LayoutDashboard, permiso: "panel.ver" },
   { href: "/panel/ordenes", texto: "Órdenes", icono: ClipboardList },
   { href: "/panel/bandeja", texto: "Bandeja", icono: Inbox },
+  { href: "/panel/agenda", texto: "Agenda", icono: CalendarDays },
   { href: "/panel/clientes", texto: "Clientes", icono: UsersRound },
   { href: "/panel/vehiculos", texto: "Vehículos", icono: Car },
   { href: "/panel/insumos", texto: "Insumos", icono: Package },
