@@ -2,9 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CircleCheck, ClipboardList, Inbox, Sparkles, Trash2, Wallet } from "lucide-react";
+import {
+  CalendarClock,
+  Car,
+  CircleCheck,
+  ClipboardCheck,
+  ClipboardList,
+  HandCoins,
+  Inbox,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { ORDEN_ESTADOS } from "@/lib/dominio/estados";
-import { calcularTotales, formatearPesos } from "@/lib/dominio/totales";
+import { formatearPesos } from "@/lib/dominio/totales";
+import { metricasPanel } from "@/lib/dominio/panel";
 import {
   borrarTodo,
   cargarDatosDeEjemplo,
@@ -12,15 +25,24 @@ import {
   useDatos,
   usuarioActual,
 } from "@/lib/datos/almacen";
-import { Boton, EncabezadoPagina, InsigniaEstado, Tarjeta } from "@/components/ui";
+import {
+  Boton,
+  EncabezadoPagina,
+  InsigniaEstado,
+  Tarjeta,
+  fechaDeHoy,
+  formatearFecha,
+  useEnNavegador,
+} from "@/components/ui";
 import { puede } from "@/lib/dominio/permisos";
-import { Car } from "lucide-react";
 
 export default function ResumenPanel() {
   const datos = useDatos();
   const { ordenes, clientes, vehiculos } = datos;
   const usuario = usuarioActual(datos);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  // La fecha de hoy solo se lee en el navegador; en la generación previa no hay datos que medir
+  const hoy = useEnNavegador() ? fechaDeHoy() : "";
 
   // El mecánico no usa el panel: su lugar de trabajo es la bandeja (Tabla 19)
   if (!puede(usuario.rol, "panel.ver")) {
@@ -44,26 +66,25 @@ export default function ResumenPanel() {
     );
   }
 
+  const m = metricasPanel(datos, hoy);
   const abiertas = ordenes.filter((o) => o.estado !== "entregada");
-  const enRevision = ordenes.filter((o) => o.estado === "en_revision").length;
-  const esperando = ordenes.filter((o) => o.estado === "pendiente_asignacion").length;
-  const facturado = ordenes
-    .filter((o) => o.estado === "entregada")
-    .reduce((suma, o) => suma + calcularTotales(o.lineas).total, 0);
   const vehiculo = (id: string) => vehiculos.find((v) => v.id === id);
+  const cliente = (id: string) => clientes.find((c) => c.id === id);
+  const economico = puede(usuario.rol, "panel.economico");
 
   const indicadores = [
-    { titulo: "Órdenes abiertas", valor: abiertas.length, icono: ClipboardList },
-    { titulo: "Esperando mecánico", valor: esperando, icono: Inbox },
-    { titulo: "Para verificar", valor: enRevision, icono: CircleCheck },
-    // Los importes solo los ve administración (RF20)
-    puede(usuario.rol, "panel.economico")
-      ? { titulo: "Entregado", valor: formatearPesos(facturado), icono: Wallet }
-      : {
-          titulo: "Vehículos en el taller",
-          valor: new Set(abiertas.map((o) => o.vehiculoId)).size,
-          icono: Car,
-        },
+    { titulo: "Órdenes activas", valor: m.activas, icono: ClipboardList },
+    { titulo: "Vehículos en el taller", valor: m.vehiculosEnTaller, icono: Car },
+    { titulo: "Esperando mecánico", valor: m.esperandoMecanico, icono: Inbox },
+    { titulo: "Para verificar", valor: m.paraVerificar, icono: CircleCheck },
+    { titulo: "Listas para entregar", valor: m.listasParaEntregar, icono: ClipboardCheck },
+    { titulo: "Entregadas en el mes", valor: m.entregadasMes, icono: CalendarClock },
+  ];
+  // Los importes solo los ve administración (RF20)
+  const economicos = [
+    { titulo: "Cobrado en el mes", valor: m.cobradoMes, icono: Wallet },
+    { titulo: "Facturado en el mes", valor: m.facturadoMes, icono: TrendingUp },
+    { titulo: "Saldo por cobrar", valor: m.porCobrar, icono: HandCoins },
   ];
 
   return (
@@ -90,15 +111,44 @@ export default function ResumenPanel() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {indicadores.map(({ titulo, valor, icono: Icono }) => (
-          <div key={titulo} className="rounded-2xl border border-border bg-card p-5">
+          <div key={titulo} className="flex flex-col rounded-2xl border border-border bg-card p-5">
             <Icono className="size-5 text-primary" />
-            <p className="mt-4 text-sm text-muted-foreground">{titulo}</p>
-            <p className="mt-1 text-2xl font-semibold">{valor}</p>
+            <p className="mt-4 mb-1 text-sm text-muted-foreground">{titulo}</p>
+            <p className="mt-auto text-2xl font-semibold">{valor}</p>
           </div>
         ))}
       </div>
+
+      {economico && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          {economicos.map(({ titulo, valor, icono: Icono }) => (
+            <div
+              key={titulo}
+              className="flex items-center gap-4 rounded-2xl bg-primary p-5 text-primary-foreground"
+            >
+              <Icono className="size-6 shrink-0 opacity-80" />
+              <div>
+                <p className="text-sm text-primary-foreground/75">{titulo}</p>
+                <p className="mt-0.5 text-2xl font-semibold">{formatearPesos(valor)}</p>
+              </div>
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            {hoy && (
+              <>
+                Del {formatearFecha(m.desde)} al {formatearFecha(hoy)}.{" "}
+              </>
+            )}
+            Cada cifra se informa por separado; el detalle con los gastos está en el{" "}
+            <Link href="/panel/balance" className="font-medium text-primary hover:underline">
+              Balance
+            </Link>
+            .
+          </p>
+        </div>
+      )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[2fr_1fr]">
         <Tarjeta
@@ -143,18 +193,48 @@ export default function ResumenPanel() {
           )}
         </Tarjeta>
 
-        <Tarjeta titulo="Órdenes por estado">
-          <ul className="space-y-3">
-            {ORDEN_ESTADOS.filter((e) => e !== "agendada").map((estado) => (
-              <li key={estado} className="flex items-center justify-between text-sm">
-                <InsigniaEstado estado={estado} />
-                <span className="font-semibold">
-                  {ordenes.filter((o) => o.estado === estado).length}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Tarjeta>
+        <div className="space-y-5">
+          <Tarjeta
+            titulo="Turnos de hoy"
+            acciones={
+              <Link
+                href="/panel/agenda"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Agenda
+              </Link>
+            }
+          >
+            {m.turnosHoy.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No hay turnos agendados para hoy.</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {m.turnosHoy.map((t) => (
+                  <li key={t.id} className="flex gap-3 py-2.5">
+                    <span className="font-semibold text-primary">{t.hora}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-mono text-xs">{vehiculo(t.vehiculoId)?.matricula}</span>{" "}
+                      {cliente(t.clienteId)?.nombre}
+                      <span className="block truncate text-muted-foreground">{t.motivo}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Tarjeta>
+          <Tarjeta titulo="Órdenes por estado">
+            <ul className="space-y-3">
+              {ORDEN_ESTADOS.filter((e) => e !== "agendada").map((estado) => (
+                <li key={estado} className="flex items-center justify-between text-sm">
+                  <InsigniaEstado estado={estado} />
+                  <span className="font-semibold">
+                    {ordenes.filter((o) => o.estado === estado).length}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Tarjeta>
+        </div>
       </div>
 
       {(ordenes.length > 0 || clientes.length > 0) && (
