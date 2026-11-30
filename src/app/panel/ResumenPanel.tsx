@@ -133,7 +133,9 @@ export default function ResumenPanel() {
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
                       {o.pedidoCliente}
                     </span>
-                    <span className="text-muted-foreground">{nombreUsuario(o.mecanicoId)}</span>
+                    <span className="text-muted-foreground">
+                      {nombreUsuario(datos, o.mecanicoId)}
+                    </span>
                     <InsigniaEstado estado={o.estado} />
                   </li>
                 ))}

@@ -90,3 +90,10 @@ export function erroresPorCampo(error: z.ZodError) {
   }
   return errores;
 }
+
+// Usuario del taller (RF2). El correo es con el que va a ingresar al sistema.
+export const esquemaUsuario = z.object({
+  nombre: textoObligatorio("Ingresá el nombre"),
+  correo: z.string().trim().toLowerCase().email("El correo no tiene un formato válido"),
+  rol: z.enum(["administrador", "recepcionista", "mecanico"], { message: "Elegí el rol" }),
+});

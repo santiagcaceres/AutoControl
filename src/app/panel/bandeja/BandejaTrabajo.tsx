@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Inbox, Wrench } from "lucide-react";
-import { USUARIOS, cambiarEstado, useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { cambiarEstado, useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { mecanicosActivos } from "@/lib/dominio/usuarios";
 import {
   Aviso,
   Boton,
@@ -94,7 +95,7 @@ export default function BandejaTrabajo() {
                       onChange={(e) => setElegidos({ ...elegidos, [o.id]: e.target.value })}
                     >
                       <option value="">Elegí el mecánico</option>
-                      {USUARIOS.filter((u) => u.rol === "mecanico").map((m) => (
+                      {mecanicosActivos(datos.usuarios).map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.nombre}
                         </option>

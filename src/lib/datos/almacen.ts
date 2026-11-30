@@ -21,19 +21,13 @@ import { controlarAnulacion, controlarCobro } from "@/lib/dominio/cobros";
 import { puede } from "@/lib/dominio/permisos";
 import { calcularTotales } from "@/lib/dominio/totales";
 import { HORARIO_INICIAL, controlarTurno } from "@/lib/dominio/agenda";
+import { USUARIOS_INICIALES, controlarUsuario } from "@/lib/dominio/usuarios";
 
 // Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
 // se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
 // su equivalente en las acciones del servidor que van a leer y escribir en Supabase.
 
 export const TALLER_DEMO = "taller-demo";
-
-export const USUARIOS: Usuario[] = [
-  { id: "u-admin", nombre: "Usuario de prueba", rol: "administrador" },
-  { id: "u-recepcion", nombre: "Laura Méndez", rol: "recepcionista" },
-  { id: "u-juan", nombre: "Juan Pérez", rol: "mecanico" },
-  { id: "u-diego", nombre: "Diego Silva", rol: "mecanico" },
-];
 
 export type Datos = {
   clientes: Cliente[];
@@ -44,6 +38,7 @@ export type Datos = {
   gastos: Gasto[];
   horario: Horario;
   turnos: Turno[];
+  usuarios: Usuario[];
   usuarioActualId: string;
 };
 
@@ -57,6 +52,7 @@ const VACIO: Datos = {
   gastos: [],
   horario: HORARIO_INICIAL,
   turnos: [],
+  usuarios: USUARIOS_INICIALES,
   usuarioActualId: "u-admin",
 };
 
@@ -94,12 +90,18 @@ export function useDatos(): Datos {
   return useSyncExternalStore(suscribir, leer, () => VACIO);
 }
 
+// Si el usuario con el que se probaba quedó desactivado, se vuelve a un administrador activo
 export function usuarioActual(datos: Datos) {
-  return USUARIOS.find((u) => u.id === datos.usuarioActualId) ?? USUARIOS[0];
+  const { usuarios } = datos;
+  return (
+    usuarios.find((u) => u.id === datos.usuarioActualId && u.activo) ??
+    usuarios.find((u) => u.activo && u.rol === "administrador") ??
+    usuarios[0]
+  );
 }
 
-export function nombreUsuario(id: string | null) {
-  return USUARIOS.find((u) => u.id === id)?.nombre ?? "—";
+export function nombreUsuario(datos: Datos, id: string | null) {
+  return datos.usuarios.find((u) => u.id === id)?.nombre ?? "—";
 }
 
 const ahora = () => new Date().toISOString();
@@ -108,6 +110,43 @@ const nuevoId = () => crypto.randomUUID();
 // ---------- Usuario con el que se está probando ----------
 export function cambiarUsuarioActual(id: string) {
   guardar({ ...leer(), usuarioActualId: id });
+}
+
+// ---------- Usuarios y roles (RF2) ----------
+export function guardarUsuario(datos: Pick<Usuario, "nombre" | "correo" | "rol">, id?: string) {
+  const actual = leer();
+  if (!puede(usuarioActual(actual).rol, "usuarios.gestionar")) {
+    throw new Error("Solo administración gestiona los usuarios");
+  }
+  const existente = actual.usuarios.find((u) => u.id === id);
+  const control = controlarUsuario(
+    { ...datos, id, activo: existente?.activo ?? true },
+    actual.usuarios
+  );
+  if (!control.permitido) throw new Error(control.motivo);
+  if (existente) {
+    guardar({
+      ...actual,
+      usuarios: actual.usuarios.map((u) => (u.id === id ? { ...u, ...datos } : u)),
+    });
+    return;
+  }
+  guardar({ ...actual, usuarios: [...actual.usuarios, { ...datos, id: nuevoId(), activo: true }] });
+}
+
+export function cambiarActivoUsuario(id: string, activo: boolean) {
+  const actual = leer();
+  if (!puede(usuarioActual(actual).rol, "usuarios.gestionar")) {
+    throw new Error("Solo administración gestiona los usuarios");
+  }
+  const usuario = actual.usuarios.find((u) => u.id === id);
+  if (!usuario) throw new Error("El usuario no existe");
+  const control = controlarUsuario({ ...usuario, activo }, actual.usuarios);
+  if (!control.permitido) throw new Error(control.motivo);
+  guardar({
+    ...actual,
+    usuarios: actual.usuarios.map((u) => (u.id === id ? { ...u, activo } : u)),
+  });
 }
 
 // ---------- Clientes ----------
@@ -518,7 +557,8 @@ export function cargarDatosDeEjemplo() {
   }));
   // Una orden ya cerrada y cobrada, para que el historial, los cobros y el balance tengan datos
   const hace = (dias: number) => new Date(Date.now() - dias * 86400000).toISOString();
-  const usuarioPorId = (id: string) => USUARIOS.find((u) => u.id === id) ?? USUARIOS[0];
+  const usuarioPorId = (id: string) =>
+    USUARIOS_INICIALES.find((u) => u.id === id) ?? USUARIOS_INICIALES[0];
   let cerrada: OrdenTrabajo = {
     id: nuevoId(),
     tallerId: TALLER_DEMO,
@@ -630,13 +670,28 @@ export function cargarDatosDeEjemplo() {
       cargados++;
     }
   }
-  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [cerrada], cobros, gastos, turnos });
+  // Los usuarios de ejemplo que figuran en estas órdenes tienen que existir
+  const usuarios = leer().usuarios;
+  const faltantes = USUARIOS_INICIALES.filter((i) => !usuarios.some((u) => u.id === i.id));
+  guardar({
+    ...leer(),
+    clientes,
+    vehiculos,
+    insumos,
+    ordenes: [cerrada],
+    cobros,
+    gastos,
+    turnos,
+    usuarios: [...usuarios, ...faltantes],
+  });
   crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
   const o2 = crearOrden(v2, "Service de los 60.000 km");
   crearOrden(v3, "Luz de check encendida");
   cambiarEstado(o2.id, "pendiente_asignacion");
 }
 
+// Borra los datos del taller; los usuarios y el horario se mantienen
 export function borrarTodo() {
-  guardar({ ...VACIO, usuarioActualId: leer().usuarioActualId });
+  const { usuarios, horario, usuarioActualId } = leer();
+  guardar({ ...VACIO, usuarios, horario, usuarioActualId });
 }

@@ -2,9 +2,27 @@ import { describe, expect, it } from "vitest";
 import { aplicarTransicion, puedeTransicionar } from "./estados";
 import type { OrdenTrabajo, Usuario } from "./tipos";
 
-const recepcionista: Usuario = { id: "u1", nombre: "Recepción", rol: "recepcionista" };
-const juan: Usuario = { id: "u2", nombre: "Juan", rol: "mecanico" };
-const diego: Usuario = { id: "u3", nombre: "Diego", rol: "mecanico" };
+const recepcionista: Usuario = {
+  id: "u1",
+  nombre: "Recepción",
+  correo: "recepcion@a.uy",
+  activo: true,
+  rol: "recepcionista",
+};
+const juan: Usuario = {
+  id: "u2",
+  nombre: "Juan",
+  correo: "juan@a.uy",
+  activo: true,
+  rol: "mecanico",
+};
+const diego: Usuario = {
+  id: "u3",
+  nombre: "Diego",
+  correo: "diego@a.uy",
+  activo: true,
+  rol: "mecanico",
+};
 
 function ordenEn(estado: OrdenTrabajo["estado"], extra: Partial<OrdenTrabajo> = {}): OrdenTrabajo {
   return {

@@ -15,20 +15,16 @@ import {
   Package,
   Receipt,
   ShieldCheck,
+  UserCog,
   UsersRound,
   X,
 } from "lucide-react";
 import { useDatos, usuarioActual } from "@/lib/datos/almacen";
 import { type Permiso, puede } from "@/lib/dominio/permisos";
+import { NOMBRE_ROL } from "@/lib/dominio/usuarios";
 import { salir } from "@/app/login/acciones";
 import Marca from "./Marca";
 import SelectorUsuario from "./SelectorUsuario";
-
-const NOMBRE_ROL = {
-  administrador: "Administrador",
-  recepcionista: "Recepcionista",
-  mecanico: "Mecánico",
-};
 
 // Secciones del menú. Las que tienen permiso solo se muestran a los roles que lo tienen (Tabla 19).
 const secciones: {
@@ -46,6 +42,7 @@ const secciones: {
   { href: "/panel/insumos", texto: "Insumos", icono: Package },
   { href: "/panel/gastos", texto: "Gastos", icono: Receipt, permiso: "gastos.ver" },
   { href: "/panel/balance", texto: "Balance", icono: ChartColumn, permiso: "gastos.ver" },
+  { href: "/panel/usuarios", texto: "Usuarios", icono: UserCog, permiso: "usuarios.gestionar" },
 ];
 
 // Lista de secciones. Es la única parte del menú que lee la dirección actual, por eso va dentro de Suspense.

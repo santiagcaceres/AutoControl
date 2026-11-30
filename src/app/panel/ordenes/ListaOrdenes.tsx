@@ -182,7 +182,7 @@ export default function ListaOrdenes() {
                 <td className={`${claseCelda} font-mono`}>{vehiculo(o.vehiculoId)?.matricula}</td>
                 <td className={claseCelda}>{cliente(o.vehiculoId)?.nombre}</td>
                 <td className={`${claseCelda} text-muted-foreground`}>{o.pedidoCliente}</td>
-                <td className={claseCelda}>{nombreUsuario(o.mecanicoId)}</td>
+                <td className={claseCelda}>{nombreUsuario(datos, o.mecanicoId)}</td>
                 <td className={claseCelda}>
                   <InsigniaEstado estado={o.estado} />
                 </td>

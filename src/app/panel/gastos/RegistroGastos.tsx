@@ -208,7 +208,7 @@ export default function RegistroGastos() {
                 <td className={`${claseCelda} text-muted-foreground`}>
                   {NOMBRE_CATEGORIA[g.categoria]}
                 </td>
-                <td className={claseCelda}>{nombreUsuario(g.usuarioId)}</td>
+                <td className={claseCelda}>{nombreUsuario(datos, g.usuarioId)}</td>
                 <td className={`${claseCelda} text-right font-semibold`}>
                   {formatearPesos(g.importe)}
                 </td>

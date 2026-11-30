@@ -14,7 +14,6 @@ import {
 } from "@/lib/dominio/estados";
 import { calcularTotales, formatearPesos, importeLinea } from "@/lib/dominio/totales";
 import {
-  USUARIOS,
   agregarLinea,
   cambiarEstado,
   nombreUsuario,
@@ -22,6 +21,7 @@ import {
   useDatos,
   usuarioActual,
 } from "@/lib/datos/almacen";
+import { mecanicosActivos } from "@/lib/dominio/usuarios";
 import {
   erroresPorCampo,
   esquemaLineaManoDeObra,
@@ -82,7 +82,7 @@ export default function FichaOrden() {
   const vehiculo = datos.vehiculos.find((v) => v.id === orden.vehiculoId);
   const cliente = datos.clientes.find((c) => c.id === vehiculo?.clienteId);
   const totales = calcularTotales(orden.lineas);
-  const mecanicos = USUARIOS.filter((u) => u.rol === "mecanico");
+  const mecanicos = mecanicosActivos(datos.usuarios);
   const editable =
     admiteLineas(orden.estado) && (usuario.rol !== "mecanico" || orden.mecanicoId === usuario.id);
   const pasoActual = PASOS.indexOf(orden.estado);
@@ -206,7 +206,7 @@ export default function FichaOrden() {
               <Wrench className="mt-0.5 size-4 text-primary" />
               <div>
                 <dt className="text-muted-foreground">Mecánico</dt>
-                <dd className="font-medium">{nombreUsuario(orden.mecanicoId)}</dd>
+                <dd className="font-medium">{nombreUsuario(datos, orden.mecanicoId)}</dd>
               </div>
             </div>
             {orden.verificadaPor && (
@@ -214,7 +214,7 @@ export default function FichaOrden() {
                 <CircleCheck className="mt-0.5 size-4 text-success" />
                 <div>
                   <dt className="text-muted-foreground">Verificada por</dt>
-                  <dd className="font-medium">{nombreUsuario(orden.verificadaPor)}</dd>
+                  <dd className="font-medium">{nombreUsuario(datos, orden.verificadaPor)}</dd>
                 </div>
               </div>
             )}
@@ -304,7 +304,7 @@ export default function FichaOrden() {
                 <td className={`${claseCelda} font-medium`}>{l.descripcion}</td>
                 <td className={`${claseCelda} text-muted-foreground`}>
                   {l.tipo === "mano_de_obra"
-                    ? `${l.horas} h × ${formatearPesos(l.tarifaHora)} · ${nombreUsuario(l.mecanicoId)}`
+                    ? `${l.horas} h × ${formatearPesos(l.tarifaHora)} · ${nombreUsuario(datos, l.mecanicoId)}`
                     : `${l.cantidad} × ${formatearPesos(l.precioUnitario)}`}
                 </td>
                 <td className={`${claseCelda} text-right font-semibold`}>
@@ -449,7 +449,7 @@ export default function FichaOrden() {
               <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full bg-primary ring-4 ring-card" />
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <InsigniaEstado estado={c.hacia} />
-                <span className="font-medium">por {nombreUsuario(c.usuarioId)}</span>
+                <span className="font-medium">por {nombreUsuario(datos, c.usuarioId)}</span>
                 <span className="text-muted-foreground">
                   {new Date(c.fecha).toLocaleString("es-UY")}
                 </span>

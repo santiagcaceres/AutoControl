@@ -5,7 +5,10 @@ export type Rol = "administrador" | "recepcionista" | "mecanico";
 export type Usuario = {
   id: string;
   nombre: string;
+  correo: string;
   rol: Rol;
+  // Los usuarios no se borran: se desactivan, para que su nombre siga en las órdenes que trabajaron
+  activo: boolean;
 };
 
 export type Cliente = {

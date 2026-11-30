@@ -119,7 +119,7 @@ export default function TarjetaCobros({
                     NOMBRE_MEDIO[c.medio]
                   )}
                 </td>
-                <td className={claseCelda}>{nombreUsuario(c.usuarioId)}</td>
+                <td className={claseCelda}>{nombreUsuario(datos, c.usuarioId)}</td>
                 <td className={`${claseCelda} text-right font-semibold`}>
                   {formatearPesos(c.importe)}
                 </td>
