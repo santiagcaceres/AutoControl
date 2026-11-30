@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { type Permiso, puede } from "@/lib/dominio/permisos";
 import { salir } from "@/app/login/acciones";
 import Marca from "./Marca";
 import SelectorUsuario from "./SelectorUsuario";
@@ -25,8 +26,14 @@ const NOMBRE_ROL = {
   mecanico: "Mecánico",
 };
 
-const secciones = [
-  { href: "/panel", texto: "Resumen", icono: LayoutDashboard },
+// Secciones del menú. Las que tienen permiso solo se muestran a los roles que lo tienen (Tabla 19).
+const secciones: {
+  href: string;
+  texto: string;
+  icono: typeof LayoutDashboard;
+  permiso?: Permiso;
+}[] = [
+  { href: "/panel", texto: "Resumen", icono: LayoutDashboard, permiso: "panel.ver" },
   { href: "/panel/ordenes", texto: "Órdenes", icono: ClipboardList },
   { href: "/panel/bandeja", texto: "Bandeja", icono: Inbox },
   { href: "/panel/clientes", texto: "Clientes", icono: UsersRound },
@@ -35,24 +42,28 @@ const secciones = [
 
 // Lista de secciones. Es la única parte del menú que lee la dirección actual, por eso va dentro de Suspense.
 function Secciones({ cerrar, conRuta }: { cerrar?: () => void; conRuta: boolean }) {
-  const { ordenes } = useDatos();
+  const datos = useDatos();
+  const { ordenes } = datos;
+  const rol = usuarioActual(datos).rol;
   const esperando = ordenes.filter((o) => o.estado === "pendiente_asignacion").length;
   const abiertas = ordenes.filter((o) => o.estado !== "entregada").length;
   return (
     <nav className="mt-10 flex flex-col gap-1.5" aria-label="Navegación principal">
-      {secciones.map(({ href, texto, icono: Icono }) => (
-        <EnlaceSeccion
-          key={href}
-          href={href}
-          texto={texto}
-          Icono={Icono}
-          cerrar={cerrar}
-          conRuta={conRuta}
-          contador={
-            href === "/panel/ordenes" ? abiertas : href === "/panel/bandeja" ? esperando : 0
-          }
-        />
-      ))}
+      {secciones
+        .filter((s) => !s.permiso || puede(rol, s.permiso))
+        .map(({ href, texto, icono: Icono }) => (
+          <EnlaceSeccion
+            key={href}
+            href={href}
+            texto={texto}
+            Icono={Icono}
+            cerrar={cerrar}
+            conRuta={conRuta}
+            contador={
+              href === "/panel/ordenes" ? abiertas : href === "/panel/bandeja" ? esperando : 0
+            }
+          />
+        ))}
     </nav>
   );
 }

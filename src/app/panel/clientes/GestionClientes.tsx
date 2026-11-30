@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2, UserRound, X } from "lucide-react";
 import type { Cliente } from "@/lib/dominio/tipos";
-import { eliminarCliente, guardarCliente, useDatos } from "@/lib/datos/almacen";
+import { eliminarCliente, guardarCliente, useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { puede } from "@/lib/dominio/permisos";
 import { erroresPorCampo, esquemaCliente } from "@/lib/validaciones/taller";
 import {
   Aviso,
@@ -21,7 +22,12 @@ import {
 const VACIO = { nombre: "", documento: "", telefono: "", correo: "", direccion: "" };
 
 export default function GestionClientes() {
-  const { clientes, vehiculos } = useDatos();
+  const datos = useDatos();
+  const { clientes, vehiculos } = datos;
+  // El mecánico solo consulta; borrar es solo de administración (Tabla 19)
+  const rol = usuarioActual(datos).rol;
+  const editar = puede(rol, "clientes.editar");
+  const borrarPermitido = puede(rol, "clientes.borrar");
   const [busqueda, setBusqueda] = useState("");
   const [formulario, setFormulario] = useState(VACIO);
   const [editando, setEditando] = useState<string | null>(null);
@@ -107,7 +113,8 @@ export default function GestionClientes() {
         titulo="Clientes del taller"
         descripcion="Las fichas de tus clientes, con sus datos de contacto y sus vehículos."
         accion={
-          !abierto && (
+          !abierto &&
+          editar && (
             <Boton onClick={nuevo}>
               <Plus />
               Nuevo cliente
@@ -238,23 +245,27 @@ export default function GestionClientes() {
                     </span>
                   ) : (
                     <span className="inline-flex gap-1">
-                      <Boton
-                        tamano="chico"
-                        variante="fantasma"
-                        aria-label="Editar"
-                        onClick={() => empezarEdicion(c)}
-                      >
-                        <Pencil />
-                        Editar
-                      </Boton>
-                      <Boton
-                        tamano="chico"
-                        variante="fantasma"
-                        aria-label="Eliminar"
-                        onClick={() => setABorrar(c.id)}
-                      >
-                        <Trash2 />
-                      </Boton>
+                      {editar && (
+                        <Boton
+                          tamano="chico"
+                          variante="fantasma"
+                          aria-label="Editar"
+                          onClick={() => empezarEdicion(c)}
+                        >
+                          <Pencil />
+                          Editar
+                        </Boton>
+                      )}
+                      {borrarPermitido && (
+                        <Boton
+                          tamano="chico"
+                          variante="fantasma"
+                          aria-label="Eliminar"
+                          onClick={() => setABorrar(c.id)}
+                        >
+                          <Trash2 />
+                        </Boton>
+                      )}
                     </span>
                   )}
                 </td>

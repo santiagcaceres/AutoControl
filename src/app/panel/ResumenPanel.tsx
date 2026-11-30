@@ -13,12 +13,36 @@ import {
   usuarioActual,
 } from "@/lib/datos/almacen";
 import { Boton, EncabezadoPagina, InsigniaEstado, Tarjeta } from "@/components/ui";
+import { puede } from "@/lib/dominio/permisos";
+import { Car } from "lucide-react";
 
 export default function ResumenPanel() {
   const datos = useDatos();
   const { ordenes, clientes, vehiculos } = datos;
   const usuario = usuarioActual(datos);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+
+  // El mecánico no usa el panel: su lugar de trabajo es la bandeja (Tabla 19)
+  if (!puede(usuario.rol, "panel.ver")) {
+    return (
+      <div>
+        <EncabezadoPagina
+          antetitulo="Resumen del taller"
+          titulo={`Hola, ${usuario.nombre.split(" ")[0]}`}
+          descripcion="El panel del taller es para administración y recepción."
+        />
+        <Tarjeta>
+          <p className="text-sm text-muted-foreground">
+            Tus trabajos y los que esperan mecánico están en la{" "}
+            <Link href="/panel/bandeja" className="font-medium text-primary hover:underline">
+              Bandeja
+            </Link>
+            .
+          </p>
+        </Tarjeta>
+      </div>
+    );
+  }
 
   const abiertas = ordenes.filter((o) => o.estado !== "entregada");
   const enRevision = ordenes.filter((o) => o.estado === "en_revision").length;
@@ -32,7 +56,14 @@ export default function ResumenPanel() {
     { titulo: "Órdenes abiertas", valor: abiertas.length, icono: ClipboardList },
     { titulo: "Esperando mecánico", valor: esperando, icono: Inbox },
     { titulo: "Para verificar", valor: enRevision, icono: CircleCheck },
-    { titulo: "Entregado", valor: formatearPesos(facturado), icono: Wallet },
+    // Los importes solo los ve administración (RF20)
+    puede(usuario.rol, "panel.economico")
+      ? { titulo: "Entregado", valor: formatearPesos(facturado), icono: Wallet }
+      : {
+          titulo: "Vehículos en el taller",
+          valor: new Set(abiertas.map((o) => o.vehiculoId)).size,
+          icono: Car,
+        },
   ];
 
   return (

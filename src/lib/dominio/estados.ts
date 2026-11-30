@@ -56,17 +56,18 @@ export const TRANSICIONES: Transicion[] = [
     accion: "Marcar como terminado",
     roles: ["mecanico"],
   },
+  // Solo administración o recepción controlan el trabajo terminado (RN26)
   {
     desde: "en_revision",
     hacia: "verificada",
     accion: "Aprobar el trabajo",
-    roles: ["recepcionista", "administrador", "mecanico"],
+    roles: ["recepcionista", "administrador"],
   },
   {
     desde: "en_revision",
     hacia: "en_proceso",
     accion: "Rechazar y devolver al mecánico",
-    roles: ["recepcionista", "administrador", "mecanico"],
+    roles: ["recepcionista", "administrador"],
   },
   {
     desde: "verificada",
@@ -92,6 +93,11 @@ export function puedeTransicionar(
       motivo: "La orden no puede pasar a ese estado desde el estado actual",
     };
   }
+  // Quien verifica no puede ser el mismo mecánico que hizo el trabajo
+  if (orden.estado === "en_revision" && usuario.id === orden.mecanicoId) {
+    return { permitido: false, motivo: "No podés verificar un trabajo que hiciste vos" };
+  }
+
   if (!transicion.roles.includes(usuario.rol)) {
     return { permitido: false, motivo: "Tu rol no puede hacer este cambio" };
   }
@@ -116,11 +122,6 @@ export function puedeTransicionar(
       permitido: false,
       motivo: "No se puede terminar una orden sin ninguna línea registrada",
     };
-  }
-
-  // Quien verifica no puede ser el mismo mecánico que hizo el trabajo
-  if (orden.estado === "en_revision" && usuario.id === orden.mecanicoId) {
-    return { permitido: false, motivo: "No podés verificar un trabajo que hiciste vos" };
   }
 
   return { permitido: true };

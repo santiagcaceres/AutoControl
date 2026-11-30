@@ -77,9 +77,17 @@ describe("ciclo de la orden de trabajo", () => {
 
   it("quien verifica no puede ser el mecánico que hizo el trabajo", () => {
     const orden = ordenEn("en_revision", { mecanicoId: "u2", lineas: [linea] });
-    expect(puedeTransicionar(orden, "verificada", juan).permitido).toBe(false);
-    const verificada = aplicarTransicion(orden, "verificada", diego);
-    expect(verificada.verificadaPor).toBe("u3");
+    expect(puedeTransicionar(orden, "verificada", juan)).toEqual({
+      permitido: false,
+      motivo: "No podés verificar un trabajo que hiciste vos",
+    });
+    const verificada = aplicarTransicion(orden, "verificada", recepcionista);
+    expect(verificada.verificadaPor).toBe("u1");
+  });
+
+  it("otro mecánico tampoco puede verificar: lo controla administración o recepción (RN26)", () => {
+    const orden = ordenEn("en_revision", { mecanicoId: "u2", lineas: [linea] });
+    expect(puedeTransicionar(orden, "verificada", diego).permitido).toBe(false);
   });
 
   it("si la verificación rechaza el trabajo, la orden vuelve al mecánico", () => {

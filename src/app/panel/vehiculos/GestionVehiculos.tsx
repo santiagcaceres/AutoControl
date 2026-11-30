@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Car, History, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Vehiculo } from "@/lib/dominio/tipos";
-import { eliminarVehiculo, guardarVehiculo, useDatos } from "@/lib/datos/almacen";
+import { eliminarVehiculo, guardarVehiculo, useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { puede } from "@/lib/dominio/permisos";
 import { erroresPorCampo, esquemaVehiculo } from "@/lib/validaciones/taller";
 import {
   Aviso,
@@ -21,7 +22,11 @@ import {
 const VACIO = { clienteId: "", matricula: "", marca: "", modelo: "", anio: "", kilometraje: "" };
 
 export default function GestionVehiculos() {
-  const { clientes, vehiculos, ordenes } = useDatos();
+  const datos = useDatos();
+  const { clientes, vehiculos, ordenes } = datos;
+  const rol = usuarioActual(datos).rol;
+  const editar = puede(rol, "clientes.editar");
+  const borrarPermitido = puede(rol, "clientes.borrar");
   const [busqueda, setBusqueda] = useState("");
   const [formulario, setFormulario] = useState(VACIO);
   const [editando, setEditando] = useState<string | null>(null);
@@ -108,6 +113,7 @@ export default function GestionVehiculos() {
         descripcion="Cada vehículo con su dueño y el historial de los trabajos que se le hicieron."
         accion={
           !abierto &&
+          editar &&
           clientes.length > 0 && (
             <Boton onClick={nuevo}>
               <Plus />
@@ -260,18 +266,22 @@ export default function GestionVehiculos() {
                         <History />
                         Historial ({delVehiculo.length})
                       </Boton>
-                      <Boton tamano="chico" variante="fantasma" onClick={() => empezarEdicion(v)}>
-                        <Pencil />
-                        Editar
-                      </Boton>
-                      <Boton
-                        tamano="chico"
-                        variante="fantasma"
-                        aria-label="Eliminar"
-                        onClick={() => borrar(v.id)}
-                      >
-                        <Trash2 />
-                      </Boton>
+                      {editar && (
+                        <Boton tamano="chico" variante="fantasma" onClick={() => empezarEdicion(v)}>
+                          <Pencil />
+                          Editar
+                        </Boton>
+                      )}
+                      {borrarPermitido && (
+                        <Boton
+                          tamano="chico"
+                          variante="fantasma"
+                          aria-label="Eliminar"
+                          onClick={() => borrar(v.id)}
+                        >
+                          <Trash2 />
+                        </Boton>
+                      )}
                     </span>
                   </div>
                   {historial === v.id && (

@@ -7,7 +7,8 @@ import { ClipboardList, Plus, X } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import { NOMBRE_ESTADO, ORDEN_ESTADOS } from "@/lib/dominio/estados";
 import { calcularTotales, formatearPesos } from "@/lib/dominio/totales";
-import { crearOrden, nombreUsuario, useDatos } from "@/lib/datos/almacen";
+import { crearOrden, nombreUsuario, useDatos, usuarioActual } from "@/lib/datos/almacen";
+import { puede } from "@/lib/dominio/permisos";
 import { erroresPorCampo, esquemaOrden } from "@/lib/validaciones/taller";
 import {
   Boton,
@@ -23,7 +24,9 @@ import {
 
 export default function ListaOrdenes() {
   const router = useRouter();
-  const { ordenes, vehiculos, clientes } = useDatos();
+  const datos = useDatos();
+  const { ordenes, vehiculos, clientes } = datos;
+  const abrirPermitido = puede(usuarioActual(datos).rol, "ordenes.abrir");
   const [filtro, setFiltro] = useState<EstadoOrden | "">("");
   const [busqueda, setBusqueda] = useState("");
   const [abierto, setAbierto] = useState(false);
@@ -66,7 +69,8 @@ export default function ListaOrdenes() {
         titulo="Órdenes del taller"
         descripcion="Cada vehículo que entra al taller, con su estado, su mecánico y su total."
         accion={
-          !abierto && (
+          !abierto &&
+          abrirPermitido && (
             <Boton onClick={() => setAbierto(true)} disabled={vehiculos.length === 0}>
               <Plus />
               Nueva orden
