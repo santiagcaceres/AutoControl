@@ -3,14 +3,18 @@
 import { useSyncExternalStore } from "react";
 import type {
   Cliente,
+  Cobro,
   EstadoOrden,
   Insumo,
+  MedioPago,
   LineaOrden,
   OrdenTrabajo,
   Usuario,
   Vehiculo,
 } from "@/lib/dominio/tipos";
 import { admiteLineas, aplicarTransicion } from "@/lib/dominio/estados";
+import { controlarAnulacion, controlarCobro } from "@/lib/dominio/cobros";
+import { puede } from "@/lib/dominio/permisos";
 
 // Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
 // se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
@@ -30,6 +34,7 @@ export type Datos = {
   vehiculos: Vehiculo[];
   ordenes: OrdenTrabajo[];
   insumos: Insumo[];
+  cobros: Cobro[];
   usuarioActualId: string;
 };
 
@@ -39,6 +44,7 @@ const VACIO: Datos = {
   vehiculos: [],
   ordenes: [],
   insumos: [],
+  cobros: [],
   usuarioActualId: "u-admin",
 };
 
@@ -238,6 +244,58 @@ export function quitarLinea(id: string, lineaId: string) {
   });
 }
 
+// ---------- Cobros (RF14) ----------
+export function registrarCobro(
+  ordenId: string,
+  datos: { fecha: string; importe: number; medio: MedioPago }
+) {
+  const actual = leer();
+  const usuario = usuarioActual(actual);
+  if (!puede(usuario.rol, "cobros.registrar")) {
+    throw new Error("Tu rol no puede registrar cobros");
+  }
+  const orden = actual.ordenes.find((o) => o.id === ordenId);
+  if (!orden) throw new Error("La orden no existe");
+  const control = controlarCobro(orden, actual.cobros, datos.importe);
+  if (!control.permitido) throw new Error(control.motivo);
+  const cobro: Cobro = {
+    ...datos,
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    ordenId,
+    usuarioId: usuario.id,
+    creadoEn: ahora(),
+    anulaA: null,
+  };
+  guardar({ ...actual, cobros: [...actual.cobros, cobro] });
+}
+
+// La anulación es un cobro de signo contrario que deja constancia de quién, cuándo y por qué (RN11)
+export function anularCobro(cobroId: string, motivo: string) {
+  const actual = leer();
+  const usuario = usuarioActual(actual);
+  if (!puede(usuario.rol, "cobros.anular")) {
+    throw new Error("Solo administración puede anular cobros");
+  }
+  const cobro = actual.cobros.find((c) => c.id === cobroId);
+  if (!cobro) throw new Error("El cobro no existe");
+  const control = controlarAnulacion(cobro, actual.cobros, motivo);
+  if (!control.permitido) throw new Error(control.motivo);
+  const anulacion: Cobro = {
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    ordenId: cobro.ordenId,
+    fecha: ahora().slice(0, 10),
+    importe: -cobro.importe,
+    medio: cobro.medio,
+    usuarioId: usuario.id,
+    creadoEn: ahora(),
+    anulaA: cobro.id,
+    motivo: motivo.trim(),
+  };
+  guardar({ ...actual, cobros: [...actual.cobros, anulacion] });
+}
+
 // ---------- Datos de ejemplo, para probar sin cargar todo a mano ----------
 export function cargarDatosDeEjemplo() {
   const c1 = nuevoId(),
@@ -329,7 +387,7 @@ export function cargarDatosDeEjemplo() {
     precio: precio as number,
     creadoEn: fecha,
   }));
-  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [] });
+  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [], cobros: [] });
   crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
   const o2 = crearOrden(v2, "Service de los 60.000 km");
   crearOrden(v3, "Luz de check encendida");

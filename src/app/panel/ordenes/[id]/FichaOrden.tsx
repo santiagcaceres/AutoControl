@@ -39,6 +39,7 @@ import {
   claseEntrada,
   useNotificacion,
 } from "@/components/ui";
+import TarjetaCobros from "@/components/TarjetaCobros";
 
 const LINEA_VACIA = {
   descripcion: "",
@@ -438,6 +439,8 @@ export default function FichaOrden() {
           </form>
         )}
       </Tarjeta>
+
+      <TarjetaCobros orden={orden} notificar={notificar} />
 
       <Tarjeta titulo="Historial de la orden" className="mt-5">
         <ol className="relative space-y-4 border-l border-border pl-5 text-sm">

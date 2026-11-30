@@ -94,3 +94,19 @@ export type OrdenTrabajo = {
   historial: CambioDeEstado[];
   creadaEn: string;
 };
+
+export type MedioPago = "efectivo" | "debito" | "credito" | "transferencia";
+
+// Cobro sobre una orden (RF14). Un cobro no se borra: se anula con otro de signo contrario (RN11).
+export type Cobro = {
+  id: string;
+  tallerId: string;
+  ordenId: string;
+  fecha: string; // AAAA-MM-DD
+  importe: number; // negativo en las anulaciones
+  medio: MedioPago;
+  usuarioId: string;
+  creadoEn: string;
+  anulaA: string | null;
+  motivo?: string;
+};
