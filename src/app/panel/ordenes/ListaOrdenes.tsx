@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ClipboardList, Plus, X } from "lucide-react";
 import type { EstadoOrden } from "@/lib/dominio/tipos";
 import { NOMBRE_ESTADO, ORDEN_ESTADOS } from "@/lib/dominio/estados";
+import { type FiltroOrdenes, SIN_FILTRO, filtrarOrdenes } from "@/lib/dominio/busqueda";
 import { calcularTotales, formatearPesos } from "@/lib/dominio/totales";
 import { crearOrden, nombreUsuario, useDatos, usuarioActual } from "@/lib/datos/almacen";
 import { puede } from "@/lib/dominio/permisos";
@@ -27,8 +28,7 @@ export default function ListaOrdenes() {
   const datos = useDatos();
   const { ordenes, vehiculos, clientes } = datos;
   const abrirPermitido = puede(usuarioActual(datos).rol, "ordenes.abrir");
-  const [filtro, setFiltro] = useState<EstadoOrden | "">("");
-  const [busqueda, setBusqueda] = useState("");
+  const [filtro, setFiltro] = useState<FiltroOrdenes>(SIN_FILTRO);
   const [abierto, setAbierto] = useState(false);
   const [vehiculoId, setVehiculoId] = useState("");
   const [pedido, setPedido] = useState("");
@@ -36,19 +36,8 @@ export default function ListaOrdenes() {
 
   const vehiculo = (id: string) => vehiculos.find((v) => v.id === id);
   const cliente = (id: string) => clientes.find((c) => c.id === vehiculo(id)?.clienteId);
-  const texto = busqueda.trim().toLowerCase();
-  const visibles = ordenes
-    .filter((o) => !filtro || o.estado === filtro)
-    .filter(
-      (o) =>
-        !texto ||
-        [
-          String(o.numero),
-          vehiculo(o.vehiculoId)?.matricula ?? "",
-          cliente(o.vehiculoId)?.nombre ?? "",
-        ].some((x) => x.toLowerCase().includes(texto))
-    )
-    .sort((a, b) => b.numero - a.numero);
+  const visibles = filtrarOrdenes(ordenes, filtro, vehiculos, clientes);
+  const filtrando = JSON.stringify(filtro) !== JSON.stringify(SIN_FILTRO);
 
   // Apertura de la orden al recibir el vehículo (RF6)
   function abrir(evento: React.FormEvent) {
@@ -140,17 +129,19 @@ export default function ListaOrdenes() {
 
       <Tarjeta>
         <div className="mb-5 flex flex-wrap items-center gap-3">
-          <Buscador
-            etiqueta="Buscar orden"
-            placeholder="Buscar por orden, matrícula o cliente..."
-            valor={busqueda}
-            alCambiar={setBusqueda}
-          />
+          <div className="flex min-w-64 flex-1">
+            <Buscador
+              etiqueta="Buscar orden"
+              placeholder="Buscar por orden, matrícula, cliente o servicio..."
+              valor={filtro.texto}
+              alCambiar={(texto) => setFiltro({ ...filtro, texto })}
+            />
+          </div>
           <select
             aria-label="Filtrar por estado"
             className={`${claseEntrada} h-10 sm:w-56`}
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value as EstadoOrden | "")}
+            value={filtro.estado}
+            onChange={(e) => setFiltro({ ...filtro, estado: e.target.value as EstadoOrden | "" })}
           >
             <option value="">Todos los estados</option>
             {ORDEN_ESTADOS.map((estado) => (
@@ -159,11 +150,40 @@ export default function ListaOrdenes() {
               </option>
             ))}
           </select>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Desde
+            <input
+              type="date"
+              aria-label="Abiertas desde"
+              className={`${claseEntrada} h-10 w-40`}
+              value={filtro.desde}
+              onChange={(e) => setFiltro({ ...filtro, desde: e.target.value })}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Hasta
+            <input
+              type="date"
+              aria-label="Abiertas hasta"
+              className={`${claseEntrada} h-10 w-40`}
+              value={filtro.hasta}
+              onChange={(e) => setFiltro({ ...filtro, hasta: e.target.value })}
+            />
+          </label>
+          {filtrando && (
+            <Boton variante="fantasma" onClick={() => setFiltro(SIN_FILTRO)}>
+              <X />
+              Limpiar filtros
+            </Boton>
+          )}
+          <span className="ml-auto text-sm text-muted-foreground">
+            {visibles.length} de {ordenes.length} órdenes
+          </span>
         </div>
         {visibles.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center text-sm text-muted-foreground">
             <ClipboardList className="mb-3 size-8 text-primary/40" />
-            No hay órdenes.
+            {ordenes.length === 0 ? "No hay órdenes." : "Ninguna orden coincide con los filtros."}
           </div>
         ) : (
           <Tabla
