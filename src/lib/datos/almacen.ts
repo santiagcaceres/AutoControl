@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type {
   Cliente,
   EstadoOrden,
+  Insumo,
   LineaOrden,
   OrdenTrabajo,
   Usuario,
@@ -28,11 +29,18 @@ export type Datos = {
   clientes: Cliente[];
   vehiculos: Vehiculo[];
   ordenes: OrdenTrabajo[];
+  insumos: Insumo[];
   usuarioActualId: string;
 };
 
 const CLAVE = "autocontrol_demo_v1";
-const VACIO: Datos = { clientes: [], vehiculos: [], ordenes: [], usuarioActualId: "u-admin" };
+const VACIO: Datos = {
+  clientes: [],
+  vehiculos: [],
+  ordenes: [],
+  insumos: [],
+  usuarioActualId: "u-admin",
+};
 
 let cache: Datos | null = null;
 const suscriptores = new Set<() => void>();
@@ -137,6 +145,31 @@ export function eliminarVehiculo(id: string) {
     throw new Error("No se puede eliminar un vehículo que tiene órdenes de trabajo");
   }
   guardar({ ...actual, vehiculos: actual.vehiculos.filter((v) => v.id !== id) });
+}
+
+// ---------- Catálogo de insumos ----------
+export function guardarInsumo(datos: Omit<Insumo, "id" | "tallerId" | "creadoEn">, id?: string) {
+  const actual = leer();
+  // El código no se repite dentro del taller (RN13)
+  const repetido = actual.insumos.find((i) => i.codigo === datos.codigo && i.id !== id);
+  if (repetido) {
+    throw new Error("Ya hay un insumo con ese código");
+  }
+  if (id) {
+    guardar({
+      ...actual,
+      insumos: actual.insumos.map((i) => (i.id === id ? { ...i, ...datos } : i)),
+    });
+    return;
+  }
+  const insumo: Insumo = { ...datos, id: nuevoId(), tallerId: TALLER_DEMO, creadoEn: ahora() };
+  guardar({ ...actual, insumos: [...actual.insumos, insumo] });
+}
+
+// Las órdenes guardan su propia copia del precio (RN14), así que borrar un insumo no las afecta
+export function eliminarInsumo(id: string) {
+  const actual = leer();
+  guardar({ ...actual, insumos: actual.insumos.filter((i) => i.id !== id) });
 }
 
 // ---------- Órdenes de trabajo ----------
@@ -281,7 +314,22 @@ export function cargarDatosDeEjemplo() {
       creadoEn: fecha,
     },
   ];
-  guardar({ ...leer(), clientes, vehiculos, ordenes: [] });
+  const insumos: Insumo[] = [
+    ["FRE-001", "Juego de pastillas de freno delanteras", 1850],
+    ["FRE-002", "Líquido de frenos DOT4 500 ml", 430],
+    ["ACE-001", "Aceite sintético 5W30 4 L", 2650],
+    ["FIL-001", "Filtro de aceite", 520],
+    ["FIL-002", "Filtro de aire", 690],
+    ["BUJ-001", "Bujía de encendido", 380],
+  ].map(([codigo, nombre, precio]) => ({
+    id: nuevoId(),
+    tallerId: TALLER_DEMO,
+    codigo: codigo as string,
+    nombre: nombre as string,
+    precio: precio as number,
+    creadoEn: fecha,
+  }));
+  guardar({ ...leer(), clientes, vehiculos, insumos, ordenes: [] });
   crearOrden(v1, "Ruido al frenar, revisar pastillas y discos");
   const o2 = crearOrden(v2, "Service de los 60.000 km");
   crearOrden(v3, "Luz de check encendida");

@@ -46,6 +46,7 @@ const LINEA_VACIA = {
   tarifaHora: "1200",
   cantidad: "1",
   precioUnitario: "",
+  insumoId: "",
 };
 
 // Estados que se muestran en la línea de avance (la agenda llega con los turnos)
@@ -121,7 +122,7 @@ export default function FichaOrden() {
           cantidad: number;
           precioUnitario: number;
         };
-        agregarLinea(orden!.id, { tipo: "repuesto", ...d });
+        agregarLinea(orden!.id, { tipo: "repuesto", ...d, insumoId: linea.insumoId || null });
       }
       setLinea(LINEA_VACIA);
       setErrores({});
@@ -383,6 +384,33 @@ export default function FichaOrden() {
               </>
             ) : (
               <>
+                {datos.insumos.length > 0 && (
+                  <div className="sm:col-span-4">
+                    <Campo etiqueta="Del catálogo (opcional: también se puede cargar a mano)">
+                      <select
+                        className={claseEntrada}
+                        value={linea.insumoId}
+                        onChange={(e) => {
+                          // Se copia el precio vigente del catálogo a la línea (RN14)
+                          const insumo = datos.insumos.find((i) => i.id === e.target.value);
+                          setLinea({
+                            ...linea,
+                            insumoId: e.target.value,
+                            descripcion: insumo ? insumo.nombre : linea.descripcion,
+                            precioUnitario: insumo ? String(insumo.precio) : linea.precioUnitario,
+                          });
+                        }}
+                      >
+                        <option value="">Repuesto que no está en el catálogo</option>
+                        {datos.insumos.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.codigo} · {i.nombre} · {formatearPesos(i.precio)}
+                          </option>
+                        ))}
+                      </select>
+                    </Campo>
+                  </div>
+                )}
                 <Campo etiqueta="Cantidad" error={errores.cantidad}>
                   <input
                     inputMode="decimal"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esquemaCliente, esquemaVehiculo } from "./taller";
+import { esquemaCliente, esquemaInsumo, esquemaVehiculo } from "./taller";
 
 describe("validación de clientes y vehículos", () => {
   it("acepta un cliente con sus datos completos", () => {
@@ -50,5 +50,16 @@ describe("validación de clientes y vehículos", () => {
       kilometraje: 0,
     });
     expect(resultado.success).toBe(false);
+  });
+
+  it("normaliza el código del insumo a mayúsculas y rechaza precios negativos", () => {
+    const bien = esquemaInsumo.safeParse({
+      codigo: "fre-001",
+      nombre: "Pastillas",
+      precio: "1850",
+    });
+    expect(bien.success && bien.data.codigo).toBe("FRE-001");
+    const mal = esquemaInsumo.safeParse({ codigo: "FRE-001", nombre: "Pastillas", precio: "-1" });
+    expect(mal.success).toBe(false);
   });
 });

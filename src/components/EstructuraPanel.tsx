@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   ShieldCheck,
   UsersRound,
   X,
@@ -38,6 +39,7 @@ const secciones: {
   { href: "/panel/bandeja", texto: "Bandeja", icono: Inbox },
   { href: "/panel/clientes", texto: "Clientes", icono: UsersRound },
   { href: "/panel/vehiculos", texto: "Vehículos", icono: Car },
+  { href: "/panel/insumos", texto: "Insumos", icono: Package },
 ];
 
 // Lista de secciones. Es la única parte del menú que lee la dirección actual, por eso va dentro de Suspense.

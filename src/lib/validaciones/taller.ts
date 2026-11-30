@@ -56,6 +56,21 @@ export const esquemaLineaRepuesto = z.object({
   precioUnitario: z.coerce.number().min(0, "El precio no puede ser negativo"),
 });
 
+// Insumo del catálogo (RF17). El código se guarda en mayúsculas.
+export const esquemaInsumo = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .transform((c) => c.toUpperCase())
+    .pipe(
+      z
+        .string()
+        .regex(/^[A-Z0-9-]{2,12}$/, "El código tiene entre 2 y 12 letras, números o guiones")
+    ),
+  nombre: textoObligatorio("Ingresá el nombre del insumo"),
+  precio: z.coerce.number().min(0, "El precio no puede ser negativo"),
+});
+
 // Devuelve el primer error de cada campo, para mostrarlo debajo del campo
 export function erroresPorCampo(error: z.ZodError) {
   const errores: Record<string, string> = {};

@@ -57,7 +57,19 @@ export type LineaOrden =
       descripcion: string;
       cantidad: number;
       precioUnitario: number;
+      // Insumo del catálogo del que salió la línea; vacío si se cargó a mano (RN15)
+      insumoId?: string | null;
     };
+
+// Insumo del catálogo del taller (RN13). No lleva existencias (RN17).
+export type Insumo = {
+  id: string;
+  tallerId: string;
+  codigo: string;
+  nombre: string;
+  precio: number;
+  creadoEn: string;
+};
 
 export type CambioDeEstado = {
   desde: EstadoOrden | null;
