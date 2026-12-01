@@ -96,6 +96,8 @@ export type OrdenTrabajo = {
   lineas: LineaOrden[];
   historial: CambioDeEstado[];
   creadaEn: string;
+  // Kilometraje con el que entró el vehículo (RF6). Las órdenes guardadas antes no lo tienen.
+  kilometrajeIngreso?: number | null;
 };
 
 export type MedioPago = "efectivo" | "debito" | "credito" | "transferencia";

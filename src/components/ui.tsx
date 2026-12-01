@@ -64,7 +64,7 @@ export function EncabezadoPagina({
 }: {
   antetitulo?: string;
   titulo: React.ReactNode;
-  descripcion?: string;
+  descripcion?: React.ReactNode;
   accion?: React.ReactNode;
 }) {
   return (

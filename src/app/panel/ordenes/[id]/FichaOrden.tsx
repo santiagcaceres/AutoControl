@@ -206,8 +206,18 @@ export default function FichaOrden() {
               <div>
                 <dt className="text-muted-foreground">Vehículo</dt>
                 <dd className="font-medium">
-                  <span className="font-mono">{vehiculo?.matricula}</span> · {vehiculo?.marca}{" "}
-                  {vehiculo?.modelo}
+                  <Link
+                    href={`/panel/vehiculos/${orden.vehiculoId}`}
+                    className="hover:text-primary hover:underline"
+                  >
+                    <span className="font-mono">{vehiculo?.matricula}</span> · {vehiculo?.marca}{" "}
+                    {vehiculo?.modelo}
+                  </Link>
+                  {orden.kilometrajeIngreso != null && (
+                    <span className="block text-muted-foreground">
+                      Ingresó con {orden.kilometrajeIngreso.toLocaleString("es-UY")} km
+                    </span>
+                  )}
                 </dd>
               </div>
             </div>

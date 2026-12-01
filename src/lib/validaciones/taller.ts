@@ -39,6 +39,10 @@ export const esquemaVehiculo = z.object({
 export const esquemaOrden = z.object({
   vehiculoId: textoObligatorio("Elegí el vehículo"),
   pedidoCliente: textoObligatorio("Anotá qué pidió el cliente"),
+  kilometraje: z.coerce
+    .number({ message: "Ingresá el kilometraje" })
+    .int("El kilometraje va sin decimales")
+    .min(0, "El kilometraje no puede ser negativo"),
 });
 
 export const esquemaLineaManoDeObra = z.object({

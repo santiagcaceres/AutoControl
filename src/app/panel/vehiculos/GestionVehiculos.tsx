@@ -13,7 +13,6 @@ import {
   Buscador,
   Campo,
   EncabezadoPagina,
-  InsigniaEstado,
   Tarjeta,
   claseEntrada,
   useNotificacion,
@@ -33,7 +32,6 @@ export default function GestionVehiculos() {
   const [abierto, setAbierto] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
-  const [historial, setHistorial] = useState<string | null>(null);
   const { notificar, notificacion } = useNotificacion();
 
   const nombreCliente = (id: string) => clientes.find((c) => c.id === id)?.nombre ?? "—";
@@ -248,24 +246,26 @@ export default function GestionVehiculos() {
                       <Car className="size-5" />
                     </span>
                     <div>
-                      <p className="font-semibold">
+                      <Link
+                        href={`/panel/vehiculos/${v.id}`}
+                        className="font-semibold hover:text-primary hover:underline"
+                      >
                         {v.marca} {v.modelo}{" "}
                         <span className="font-normal text-muted-foreground">· {v.anio}</span>
-                      </p>
+                      </Link>
                       <p className="text-sm text-muted-foreground">
                         <span className="font-mono text-foreground">{v.matricula}</span> ·{" "}
                         {v.kilometraje.toLocaleString("es-UY")} km · {nombreCliente(v.clienteId)}
                       </p>
                     </div>
                     <span className="ml-auto inline-flex gap-1">
-                      <Boton
-                        tamano="chico"
-                        variante="secundario"
-                        onClick={() => setHistorial(historial === v.id ? null : v.id)}
+                      <Link
+                        href={`/panel/vehiculos/${v.id}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted [&_svg]:size-4"
                       >
                         <History />
                         Historial ({delVehiculo.length})
-                      </Boton>
+                      </Link>
                       {editar && (
                         <Boton tamano="chico" variante="fantasma" onClick={() => empezarEdicion(v)}>
                           <Pencil />
@@ -284,33 +284,6 @@ export default function GestionVehiculos() {
                       )}
                     </span>
                   </div>
-                  {historial === v.id && (
-                    <div className="mt-4 rounded-xl bg-muted p-4 text-sm">
-                      {delVehiculo.length === 0 ? (
-                        <p className="text-muted-foreground">
-                          Este vehículo todavía no tiene órdenes.
-                        </p>
-                      ) : (
-                        <ul className="space-y-2">
-                          {delVehiculo.map((o) => (
-                            <li key={o.id} className="flex flex-wrap items-center gap-3">
-                              <Link
-                                href={`/panel/ordenes/${o.id}`}
-                                className="font-semibold text-primary hover:underline"
-                              >
-                                Orden {o.numero}
-                              </Link>
-                              <span className="text-muted-foreground">
-                                {new Date(o.creadaEn).toLocaleDateString("es-UY")}
-                              </span>
-                              <span className="min-w-0 flex-1">{o.pedidoCliente}</span>
-                              <InsigniaEstado estado={o.estado} />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
                 </li>
               );
             })}

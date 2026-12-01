@@ -22,6 +22,7 @@ import { puede } from "@/lib/dominio/permisos";
 import { calcularTotales } from "@/lib/dominio/totales";
 import { HORARIO_INICIAL, controlarTurno } from "@/lib/dominio/agenda";
 import { USUARIOS_INICIALES, controlarUsuario } from "@/lib/dominio/usuarios";
+import { controlarKilometraje } from "@/lib/dominio/historial";
 
 // Almacenamiento del modo de demostración. Mientras la base de datos está en espera, los datos
 // se guardan en el navegador de quien prueba (localStorage). Cada función de este archivo tiene
@@ -230,8 +231,19 @@ export function eliminarInsumo(id: string) {
 }
 
 // ---------- Órdenes de trabajo ----------
-export function crearOrden(vehiculoId: string, pedidoCliente: string, agendadaEn?: string) {
+// Si no se indica el kilometraje de ingreso, se toma el último registrado del vehículo
+export function crearOrden(
+  vehiculoId: string,
+  pedidoCliente: string,
+  agendadaEn?: string,
+  kilometraje?: number
+) {
   const actual = leer();
+  const vehiculo = actual.vehiculos.find((v) => v.id === vehiculoId);
+  if (!vehiculo) throw new Error("El vehículo no existe");
+  const kilometrajeIngreso = kilometraje ?? vehiculo.kilometraje;
+  const control = controlarKilometraje(kilometrajeIngreso, vehiculo.kilometraje);
+  if (!control.permitido) throw new Error(control.motivo);
   const numero = actual.ordenes.reduce((max, o) => Math.max(max, o.numero), 0) + 1;
   const usuario = usuarioActual(actual);
   const orden: OrdenTrabajo = {
@@ -266,8 +278,16 @@ export function crearOrden(vehiculoId: string, pedidoCliente: string, agendadaEn
       },
     ],
     creadaEn: ahora(),
+    kilometrajeIngreso,
   };
-  guardar({ ...actual, ordenes: [...actual.ordenes, orden] });
+  // El vehículo queda con el kilometraje con el que entró
+  guardar({
+    ...actual,
+    vehiculos: actual.vehiculos.map((v) =>
+      v.id === vehiculoId ? { ...v, kilometraje: kilometrajeIngreso } : v
+    ),
+    ordenes: [...actual.ordenes, orden],
+  });
   return orden;
 }
 
@@ -579,6 +599,7 @@ export function cargarDatosDeEjemplo() {
       },
     ],
     creadaEn: hace(6),
+    kilometrajeIngreso: 61800,
   };
   const paso = (hacia: EstadoOrden, usuarioId: string, dias: number) => {
     cerrada = aplicarTransicion(cerrada, hacia, usuarioPorId(usuarioId), { fecha: hace(dias) });

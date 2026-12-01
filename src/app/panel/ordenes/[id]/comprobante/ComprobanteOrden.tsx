@@ -96,7 +96,8 @@ export default function ComprobanteOrden() {
             </p>
             {vehiculo && (
               <p className="text-muted-foreground">
-                {vehiculo.kilometraje.toLocaleString("es-UY")} km
+                {(orden.kilometrajeIngreso ?? vehiculo.kilometraje).toLocaleString("es-UY")} km
+                {orden.kilometrajeIngreso != null && " al ingresar"}
               </p>
             )}
           </div>

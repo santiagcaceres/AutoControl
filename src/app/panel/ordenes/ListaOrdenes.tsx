@@ -32,6 +32,7 @@ export default function ListaOrdenes() {
   const [abierto, setAbierto] = useState(false);
   const [vehiculoId, setVehiculoId] = useState("");
   const [pedido, setPedido] = useState("");
+  const [kilometraje, setKilometraje] = useState("");
   const [errores, setErrores] = useState<Record<string, string>>({});
 
   const vehiculo = (id: string) => vehiculos.find((v) => v.id === id);
@@ -42,13 +43,18 @@ export default function ListaOrdenes() {
   // Apertura de la orden al recibir el vehículo (RF6)
   function abrir(evento: React.FormEvent) {
     evento.preventDefault();
-    const resultado = esquemaOrden.safeParse({ vehiculoId, pedidoCliente: pedido });
+    const resultado = esquemaOrden.safeParse({ vehiculoId, pedidoCliente: pedido, kilometraje });
     if (!resultado.success) {
       setErrores(erroresPorCampo(resultado.error));
       return;
     }
-    const orden = crearOrden(resultado.data.vehiculoId, resultado.data.pedidoCliente);
-    router.push(`/panel/ordenes/${orden.id}`);
+    try {
+      const { vehiculoId: id, pedidoCliente, kilometraje: km } = resultado.data;
+      const orden = crearOrden(id, pedidoCliente, undefined, km);
+      router.push(`/panel/ordenes/${orden.id}`);
+    } catch (e) {
+      setErrores({ kilometraje: (e as Error).message });
+    }
   }
 
   return (
@@ -97,13 +103,18 @@ export default function ListaOrdenes() {
           <form
             onSubmit={abrir}
             noValidate
-            className="grid gap-4 sm:grid-cols-[1fr_2fr_auto] sm:items-end"
+            className="grid gap-4 sm:grid-cols-[1fr_2fr_10rem_auto] sm:items-start"
           >
             <Campo etiqueta="Vehículo *" error={errores.vehiculoId}>
               <select
                 className={claseEntrada}
                 value={vehiculoId}
-                onChange={(e) => setVehiculoId(e.target.value)}
+                onChange={(e) => {
+                  setVehiculoId(e.target.value);
+                  // Se propone el último kilometraje registrado; se corrige con el del tablero
+                  const elegido = vehiculos.find((v) => v.id === e.target.value);
+                  setKilometraje(elegido ? String(elegido.kilometraje) : "");
+                }}
               >
                 <option value="">Elegí el vehículo</option>
                 {vehiculos.map((v) => (
@@ -120,7 +131,15 @@ export default function ListaOrdenes() {
                 onChange={(e) => setPedido(e.target.value)}
               />
             </Campo>
-            <Boton type="submit" tamano="grande">
+            <Campo etiqueta="Kilometraje *" error={errores.kilometraje}>
+              <input
+                inputMode="numeric"
+                className={claseEntrada}
+                value={kilometraje}
+                onChange={(e) => setKilometraje(e.target.value)}
+              />
+            </Campo>
+            <Boton type="submit" tamano="grande" className="sm:mt-7">
               Abrir orden
             </Boton>
           </form>
