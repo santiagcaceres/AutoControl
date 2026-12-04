@@ -31,6 +31,7 @@ import {
   usuarioActual,
 } from "@/lib/datos/almacen";
 import { mecanicosActivos } from "@/lib/dominio/usuarios";
+import { armarAviso } from "@/lib/dominio/avisos";
 import {
   erroresPorCampo,
   esquemaLineaManoDeObra,
@@ -73,6 +74,7 @@ export default function FichaOrden() {
   const [linea, setLinea] = useState(LINEA_VACIA);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [avisoAbierto, setAvisoAbierto] = useState<number | null>(null);
   const { notificar, notificacion } = useNotificacion();
 
   if (!orden) {
@@ -484,16 +486,43 @@ export default function FichaOrden() {
               </div>
               {c.comentario && <p className="mt-1 text-muted-foreground">«{c.comentario}»</p>}
               <p className="mt-1 text-xs text-muted-foreground">
-                Aviso al cliente:{" "}
-                {c.aviso === "enviado"
-                  ? "enviado"
-                  : "pendiente (el correo se conecta más adelante)"}
+                Aviso al cliente: {c.aviso === "enviado" ? "enviado" : "pendiente de envío"}
+                {vehiculo && cliente && (
+                  <>
+                    {" · "}
+                    <button
+                      onClick={() => setAvisoAbierto(avisoAbierto === i ? null : i)}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {avisoAbierto === i ? "Ocultar aviso" : "Ver aviso"}
+                    </button>
+                  </>
+                )}
               </p>
+              {avisoAbierto === i && vehiculo && cliente && (
+                <VistaAviso {...armarAviso(c.hacia, orden, vehiculo, cliente)} />
+              )}
             </li>
           ))}
         </ol>
       </Tarjeta>
       {notificacion}
+    </div>
+  );
+}
+
+// Vista previa del correo que recibe el cliente con cada cambio de estado (RF12). El envío
+// se conecta con Resend junto con la base; mientras tanto el aviso queda pendiente.
+function VistaAviso({ para, asunto, cuerpo }: { para: string; asunto: string; cuerpo: string }) {
+  return (
+    <div className="mt-2 max-w-xl rounded-xl border border-border bg-background p-4 text-sm">
+      <p className="text-xs text-muted-foreground">
+        Para: <span className="text-foreground">{para}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Asunto: <span className="font-medium text-foreground">{asunto}</span>
+      </p>
+      <p className="mt-3 whitespace-pre-line">{cuerpo}</p>
     </div>
   );
 }
